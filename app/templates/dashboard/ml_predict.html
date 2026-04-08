@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+{% block title %}Prediksi ML - Luna Bay Port TOS{% endblock %}
+{% block page_title %}Prediksi Volume Kontainer{% endblock %}
+
+{% block extra_css %}
+<style>
+.metric-card {
+    border: 2px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 1rem;
+    cursor: pointer;
+    transition: all .15s;
+    background: #fff;
+}
+.metric-card:hover  { border-color: #2b6cb0; background: #ebf4ff; }
+.metric-card.active { border-color: #2b6cb0; background: #ebf4ff; box-shadow: 0 0 0 3px #bee3f8; }
+.metric-card .metric-name  { font-weight: 600; font-size: .9rem; color: #2d3748; }
+.metric-card .metric-score { font-size: .78rem; color: #718096; margin-top: .2rem; }
+
+.period-btn        { border: 2px solid #e2e8f0; border-radius: 6px; padding: .35rem .9rem; cursor: pointer; background: #fff; font-size: .85rem; transition: all .12s; }
+.period-btn:hover  { border-color: #2b6cb0; }
+.period-btn.active { border-color: #2b6cb0; background: #2b6cb0; color: #fff; }
+
+#chart-area { min-height: 380px; }
+.spinner-overlay { display:none; position:absolute; inset:0; background:rgba(255,255,255,.7); z-index:10; align-items:center; justify-content:center; border-radius:8px; }
+.spinner-overlay.show { display:flex; }
+.chart-wrapper { position:relative; }
+
+.tbl-pred td, .tbl-pred th { font-size: .82rem; padding: .35rem .6rem; }
+.badge-short  { background:#38a169; color:#fff; }
+.badge-normal { background:#d69e2e; color:#000; }
+.badge-long   { background:#e53e3e; color:#fff; }
+
+.csv-ok   { color: #38a169; font-weight: 600; }
+.csv-miss { color: #e53e3e; font-weight: 600; }
+
+#toggle-view { font-size: .82rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="row g-3">
+
+  <!-- ===== LEFT PANEL: Control ===== -->
+  <div class="col-md-4 col-lg-3">
+
+    <!-- Status CSV -->
+    <div class="card mb-3">
+      <div class="card-header" style="font-size:.85rem;"><img src="{{ url_for('static', filename='icons/chart.svg') }}" class="app-icon" alt="CSV"> Status Data CSV</div>
+      <div class="card-body p-2" style="font-size:.8rem;">
+        {% for fname, info in csv_info.items() %}
+        <div class="d-flex justify-content-between mb-1">
+          <span>{{ fname }}</span>
+          {% if info.exists %}
+          <span class="csv-ok" title="{{ info.modified }}">&#10003; {{ info.size_kb }} KB</span>
+          {% else %}
+          <span class="csv-miss">&#10007; Belum ada</span>
+          {% endif %}
+        </div>
+        {% endfor %}
+        {% if current_user.role in ['SA', 'DA'] %}
+        <button id="btn-export-csv" class="btn btn-outline-secondary btn-sm w-100 mt-2" style="font-size:.78rem;">
+          <img src="{{ url_for('static', filename='icons/doc.svg') }}" class="app-icon" alt="Export"> Export CSV Sekarang
+        </button>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Pilih Metric -->
+    <div class="card mb-3">
+      <div class="card-header" style="font-size:.85rem;"><img src="{{ url_for('static', filename='icons/chart.svg') }}" class="app-icon" alt="Metric"> Pilih Metric</div>
+      <div class="card-body p-2">
+        {% set metrics = [
+          ('gate_in',    '<img src="' ~ url_for('static', filename='icons/truck-gate-in.svg') ~ '" class="app-icon" alt="Gate In">', 'Gate-In Volume'),
+          ('gate_out',   '<img src="' ~ url_for('static', filename='icons/truck-gate-out.svg') ~ '" class="app-icon" alt="Gate Out">', 'Gate-Out Volume'),
+          ('loading',    '<img src="' ~ url_for('static', filename='icons/crane-svgrepo-com.svg') ~ '" class="app-icon" alt="Loading">', 'Loading Volume'),
+          ('discharging','<img src="' ~ url_for('static', filename='icons/doc-discharging.svg') ~ '" class="app-icon" alt="Discharging">', 'Discharging Volume'),
+          ('throughput', '<img src="' ~ url_for('static', filename='icons/chart.svg') ~ '" class="app-icon" alt="Throughput">', 'Total Throughput'),
+        ] %}
+        {% for key, icon, label in metrics %}
+        <div class="metric-card mb-2 {% if loop.first %}active{% endif %}"
+             data-metric="{{ key }}" onclick="selectMetric(this)">
+          <div class="metric-name">{{ icon|safe }} {{ label }}</div>
+          {% if performances.get(key) %}
+          {% set p = performances[key] %}
+          <div class="metric-score">
+            MAE {{ p.mae }} &nbsp;|&nbsp; RMSE {{ p.rmse }}
+            &nbsp;|&nbsp; <small>{{ p.trained_at[:10] }}</small>
+          </div>
+          {% else %}
+          <div class="metric-score text-danger">Belum dilatih</div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Pilih Periode -->
+    <div class="card mb-3">
+      <div class="card-header" style="font-size:.85rem;"><img src="{{ url_for('static', filename='icons/clock.svg') }}" class="app-icon" alt="Periode"> Periode Prediksi</div>
+      <div class="card-body p-2 d-flex flex-wrap gap-2">
+        {% for p in [7, 14, 30, 90] %}
+        <button class="period-btn {% if p == 30 %}active{% endif %}"
+                data-period="{{ p }}" onclick="selectPeriod(this)">
+          {{ p }} hari
+        </button>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Tombol Aksi -->
+    <button id="btn-predict" class="btn btn-primary w-100 mb-2">
+      &#9654; Prediksi
+    </button>
+    {% if current_user.role in ['SA', 'DA'] %}
+    <button id="btn-retrain" class="btn btn-outline-warning w-100 mb-3" style="font-size:.85rem;">
+      &#x21BB; Retrain Model
+    </button>
+    {% endif %}
+
+    <!-- Model Info -->
+    <div id="model-info-box" class="card" style="font-size:.78rem; display:none;">
+      <div class="card-header" style="font-size:.8rem;"><img src="{{ url_for('static', filename='icons/robot.svg') }}" class="app-icon" alt="Model"> Info Model</div>
+      <div class="card-body p-2" id="model-info-content"></div>
+    </div>
+
+  </div>
+
+  <!-- ===== RIGHT PANEL: Chart + Table ===== -->
+  <div class="col-md-8 col-lg-9">
+
+    <!-- Alert area -->
+    <div id="alert-area"></div>
+
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span id="chart-title"><img src="{{ url_for('static', filename='icons/chart.svg') }}" class="app-icon" alt="Prediksi"> Hasil Prediksi</span>
+        <div class="d-flex gap-2 align-items-center">
+          <div class="btn-group btn-group-sm" id="toggle-view" role="group">
+            <button type="button" class="btn btn-outline-secondary active" id="btn-show-chart" onclick="showChart()">Chart</button>
+            <button type="button" class="btn btn-outline-secondary" id="btn-show-table" onclick="showTable()">Tabel</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-body">
+        <!-- Empty state -->
+        <div id="empty-state" class="text-center py-5 text-muted">
+          <div style="font-size:3rem;"><img src="{{ url_for('static', filename='icons/robot.svg') }}" style="width:3rem;height:3rem;filter:none;" alt="ML"></div>
+          <p class="mt-2">Pilih metric dan periode, lalu klik <strong>Prediksi</strong>.</p>
+        </div>
+
+        <!-- Chart wrapper -->
+        <div id="chart-section" style="display:none;">
+          <div class="chart-wrapper">
+            <div class="spinner-overlay" id="spinner">
+              <div class="text-center">
+                <div class="spinner-border text-primary" role="status"></div>
+                <div class="mt-2" style="font-size:.85rem;">Memproses prediksi...</div>
+              </div>
+            </div>
+            <div id="chart-area"></div>
+          </div>
+
+          <!-- Tabel prediksi -->
+          <div id="table-section" style="display:none; margin-top:1rem;">
+            <div class="table-responsive" style="max-height:340px; overflow-y:auto;">
+              <table class="table table-hover tbl-pred mb-0">
+                <thead class="table-light sticky-top">
+                  <tr>
+                    <th>#</th>
+                    <th>Tanggal</th>
+                    <th>Prediksi</th>
+                    <th>Batas Bawah</th>
+                    <th>Batas Atas</th>
+                    <th>Rentang</th>
+                  </tr>
+                </thead>
+                <tbody id="pred-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Metrics bar -->
+          <div id="metrics-bar" class="mt-3 p-2 bg-light rounded" style="font-size:.8rem; display:none;">
+            <div class="row text-center g-2">
+              <div class="col-4">
+                <div class="text-muted">MAE</div>
+                <div class="fw-bold" id="m-mae">-</div>
+              </div>
+              <div class="col-4">
+                <div class="text-muted">RMSE</div>
+                <div class="fw-bold" id="m-rmse">-</div>
+              </div>
+              <div class="col-4">
+                <div class="text-muted">MAPE</div>
+                <div class="fw-bold" id="m-mape">-</div>
+              </div>
+            </div>
+            <div class="text-center text-muted mt-1" id="m-trained" style="font-size:.72rem;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Disclaimer -->
+    <div class="alert alert-secondary mt-2 py-2 px-3" style="font-size:.78rem;">
+      &#9888;&#65039; Prediksi ML bersifat estimasi berdasarkan data historis. Keputusan operasional tetap di tangan manajemen.
+      Model dilatih dari data CSV lokal dan diperbarui setiap export.
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+<script src="{{ url_for('static', filename='js/ml_predict.js') }}"></script>
+{% endblock %}

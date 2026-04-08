@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}Data Kontainer - Luna Bay Port TOS{% endblock %}
+{% block page_title %}Data Kontainer{% endblock %}
+
+{% block content %}
+<!-- Header Actions -->
+{% if current_user.role in ['SA', 'DE'] %}
+<div class="d-flex justify-content-end mb-3">
+    <a href="{{ url_for('container.create') }}" class="btn btn-primary btn-sm">
+        + Tambah Kontainer
+    </a>
+</div>
+{% endif %}
+
+<!-- Filters -->
+<div class="card mb-3">
+    <div class="card-body py-2">
+        <form method="GET" class="row g-2 align-items-end">
+            <div class="col-auto">
+                <label class="form-label mb-0" style="font-size:0.8rem;">No. ISO</label>
+                <input type="text" name="iso" class="form-control form-control-sm" placeholder="Cari ISO..." value="{{ current_iso or '' }}" style="width:140px;">
+            </div>
+            <div class="col-auto">
+                <label class="form-label mb-0" style="font-size:0.8rem;">Status</label>
+                <select name="status" class="form-select form-select-sm">
+                    <option value="">Semua</option>
+                    {% for code, label in [('GI','Gate In'),('IY','In Yard'),('LD','Loading'),('DC','Discharging'),('YM','Yard Move'),('GO','Gate Out')] %}
+                    <option value="{{ code }}" {% if current_status == code %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-auto">
+                <label class="form-label mb-0" style="font-size:0.8rem;">Tipe</label>
+                <select name="type" class="form-select form-select-sm">
+                    <option value="">Semua</option>
+                    <option value="DRY" {% if current_type == 'DRY' %}selected{% endif %}>Dry</option>
+                    <option value="REEFER" {% if current_type == 'REEFER' %}selected{% endif %}>Reefer</option>
+                </select>
+            </div>
+            <div class="col-auto">
+                <label class="form-label mb-0" style="font-size:0.8rem;">Ukuran</label>
+                <select name="size" class="form-select form-select-sm">
+                    <option value="">Semua</option>
+                    <option value="20FT" {% if current_size == '20FT' %}selected{% endif %}>20ft</option>
+                    <option value="40FT" {% if current_size == '40FT' %}selected{% endif %}>40ft</option>
+                </select>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-primary btn-sm">
+                    <img src="{{ url_for('static', filename='icons/search.svg') }}" class="app-icon" alt="Filter"> Filter
+                </button>
+                <a href="{{ url_for('container.list') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Table -->
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>ISO Code</th>
+                        <th>Tipe</th>
+                        <th>Ukuran</th>
+                        <th>Berat (kg)</th>
+                        <th>Status</th>
+                        <th>Posisi Yard</th>
+                        <th>Gate In</th>
+                        <th>Dokumen</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in containers.items %}
+                    <tr>
+                        <td><a href="{{ url_for('container.detail', id=c.id) }}"><strong>{{ c.iso_code }}</strong></a></td>
+                        <td>
+                            {% if c.is_reefer %}
+                            <img src="{{ url_for('static', filename='icons/ice.svg') }}" class="app-icon" alt="Reefer"> Reefer
+                            {% else %}
+                            Dry
+                            {% endif %}
+                        </td>
+                        <td>{{ c.size }}</td>
+                        <td>{{ "{:,.0f}".format(c.weight_kg) }}</td>
+                        <td>
+                            {% set badge_map = {'GI':'badge-gi','IY':'badge-iy','LD':'badge-ld','DC':'badge-dc','YM':'badge-ym','GO':'badge-go'} %}
+                            <span class="badge {{ badge_map.get(c.status, 'bg-secondary') }}">{{ c.status_label }}</span>
+                        </td>
+                        <td>{{ c.coordinate }}</td>
+                        <td>{{ c.gate_in_time.strftime('%d/%m/%Y %H:%M') if c.gate_in_time else '-' }}</td>
+                        <td>
+                            {% set doc_count = c.documents | length %}
+                            {% if doc_count > 0 %}
+                            <a href="{{ url_for('document.list', container_id=c.id) }}" class="badge bg-primary text-decoration-none">{{ doc_count }}</a>
+                            {% else %}
+                            <span class="text-muted">0</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="{{ url_for('container.detail', id=c.id) }}" class="btn btn-outline-primary btn-sm py-0 px-2" title="Detail">Detail</a>
+                            {% if current_user.role in ['SA', 'DE'] %}
+                            <a href="{{ url_for('container.edit', id=c.id) }}" class="btn btn-outline-secondary btn-sm py-0 px-2" title="Edit">Edit</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="9" class="text-center text-muted py-4">Tidak ada data kontainer.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {% if containers.pages > 1 %}
+    <div class="card-footer">
+        <nav>
+            <ul class="pagination pagination-sm justify-content-center mb-0">
+                {% if containers.has_prev %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ containers.prev_num }}&status={{ current_status or '' }}&type={{ current_type or '' }}&size={{ current_size or '' }}&iso={{ current_iso or '' }}">Prev</a>
+                </li>
+                {% endif %}
+                {% for p in containers.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+                    {% if p %}
+                    <li class="page-item {% if p == containers.page %}active{% endif %}">
+                        <a class="page-link" href="?page={{ p }}&status={{ current_status or '' }}&type={{ current_type or '' }}&size={{ current_size or '' }}&iso={{ current_iso or '' }}">{{ p }}</a>
+                    </li>
+                    {% else %}
+                    <li class="page-item disabled"><span class="page-link">...</span></li>
+                    {% endif %}
+                {% endfor %}
+                {% if containers.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ containers.next_num }}&status={{ current_status or '' }}&type={{ current_type or '' }}&size={{ current_size or '' }}&iso={{ current_iso or '' }}">Next</a>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

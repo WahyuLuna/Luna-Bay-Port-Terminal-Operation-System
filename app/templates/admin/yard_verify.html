@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Verifikasi Konsistensi Yard — Luna Bay TOS{% endblock %}
+{% block page_title %}Verifikasi Konsistensi Yard{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h5 class="mb-0">Hasil Verifikasi Container-YardSlot</h5>
+    </div>
+    <div class="card-body">
+        {% if inconsistencies %}
+        <div class="alert alert-warning">
+            Ditemukan <strong>{{ inconsistencies|length }}</strong> inkonsistensi:
+        </div>
+        <table class="table table-striped table-sm">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Deskripsi</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in inconsistencies %}
+                <tr>
+                    <td>{{ loop.index }}</td>
+                    <td>{{ item }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="alert alert-success">
+            Tidak ada inkonsistensi ditemukan. Data Container dan YardSlot konsisten.
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

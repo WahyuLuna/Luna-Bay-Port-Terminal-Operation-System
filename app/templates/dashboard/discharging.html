@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+{% block title %}Dashboard Discharging - Luna Bay Port TOS{% endblock %}
+{% block page_title %}Dashboard Discharging{% endblock %}
+
+{% block extra_css %}
+<style>
+.chart-container { position: relative; height: 240px; }
+.progress-vessel { height: 20px; border-radius: 4px; }
+.occ-bar { height: 14px; border-radius: 3px; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- KPI -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="kpi-card" style="border-top: 3px solid #805ad5;">
+            <div class="kpi-label"><img src="{{ url_for('static', filename='icons/doc-discharging.svg') }}" class="app-icon" alt="Discharging"> Discharging Hari Ini</div>
+            <div class="kpi-value">{{ kpi.discharging_today }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="kpi-card">
+            <div class="kpi-label"><img src="{{ url_for('static', filename='icons/ship.svg') }}" class="app-icon" alt="Vessel"> Kapal Aktif</div>
+            <div class="kpi-value">{{ kpi.vessels_in_port }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="kpi-card accent">
+            <div class="kpi-label"><img src="{{ url_for('static', filename='icons/chart.svg') }}" class="app-icon" alt="Yard"> Yard Occupancy</div>
+            <div class="kpi-value">{{ kpi.yard_occupancy }}%</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="kpi-card success">
+            <div class="kpi-label"><img src="{{ url_for('static', filename='icons/container.svg') }}" class="app-icon" alt="Container"> Kontainer Aktif</div>
+            <div class="kpi-value">{{ kpi.active_containers }}</div>
+        </div>
+    </div>
+</div>
+
+<!-- Progress per Vessel -->
+<div class="card mb-4">
+    <div class="card-header"><img src="{{ url_for('static', filename='icons/ship.svg') }}" class="app-icon" alt="Vessel"> Progress Discharging per Kapal</div>
+    <div class="card-body">
+        {% if vessel_progress %}
+        {% for v in vessel_progress %}
+        <div class="mb-3">
+            <div class="d-flex justify-content-between mb-1" style="font-size:0.85rem;">
+                <span><strong>{{ v.vessel_name }}</strong> <span class="text-muted">{{ v.voyage_number }}</span></span>
+                <span>{{ v.discharged }} / {{ v.to_discharge }} kontainer ({{ v.percent }}%)</span>
+            </div>
+            <div class="progress progress-vessel">
+                <div class="progress-bar
+                    {% if v.percent >= 80 %}bg-success
+                    {% elif v.percent >= 50 %}bg-info
+                    {% else %}bg-secondary{% endif %}"
+                    style="width: {{ v.percent }}%"
+                    role="progressbar">
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+        {% else %}
+        <p class="text-muted text-center py-3">Tidak ada kapal dalam proses discharging saat ini.</p>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <!-- Chart trend -->
+    <div class="col-md-7">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><img src="{{ url_for('static', filename='icons/chart.svg') }}" class="app-icon" alt="Trend"> Trend Discharging Harian</span>
+                <select id="select-dc-days" class="form-select form-select-sm w-auto">
+                    <option value="7">7 hari</option>
+                    <option value="30" selected>30 hari</option>
+                </select>
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    <canvas id="chart-dc-trend"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alokasi yard per blok -->
+    <div class="col-md-5">
+        <div class="card h-100">
+            <div class="card-header"><img src="{{ url_for('static', filename='icons/container.svg') }}" class="app-icon" alt="Yard"> Alokasi Yard per Blok</div>
+            <div class="card-body" style="max-height:320px;overflow-y:auto;">
+                {% if block_summary %}
+                {% for b in block_summary %}
+                <div class="mb-2">
+                    <div class="d-flex justify-content-between" style="font-size:0.8rem;">
+                        <span>
+                            <strong>{{ b.block_code }}</strong>
+                            <span class="text-muted ms-1">{{ b.block_type }}</span>
+                        </span>
+                        <span>{{ b.occupied }} / {{ b.capacity }} TEU &nbsp;
+                            <strong style="
+                                color: {% if b.occupancy_percent >= 80 %}#e53e3e
+                                       {% elif b.occupancy_percent >= 50 %}#d69e2e
+                                       {% else %}#38a169{% endif %};">
+                                {{ b.occupancy_percent }}%
+                            </strong>
+                        </span>
+                    </div>
+                    <div class="progress occ-bar mt-1">
+                        <div class="progress-bar
+                            {% if b.occupancy_percent >= 80 %}bg-danger
+                            {% elif b.occupancy_percent >= 50 %}bg-warning
+                            {% else %}bg-success{% endif %}"
+                            style="width:{{ b.occupancy_percent }}%">
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+                {% else %}
+                <p class="text-muted text-center py-3">Tidak ada data blok.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tabel operasi discharging terbaru -->
+<div class="card">
+    <div class="card-header"><img src="{{ url_for('static', filename='icons/doc-discharging.svg') }}" class="app-icon" alt="Discharging"> Kontainer Dibongkar Terbaru</div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0" style="font-size:0.85rem;">
+                <thead>
+                    <tr>
+                        <th>Waktu</th>
+                        <th>ISO Code</th>
+                        <th>Posisi Tujuan</th>
+                        <th>Kapal</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for op in recent_ops %}
+                <tr>
+                    <td>{{ op.created_at.strftime('%d/%m %H:%M') }}</td>
+                    <td>
+                        {% if op.container %}
+                        <a href="{{ url_for('container.detail', id=op.container_id) }}">
+                            <strong>{{ op.container.iso_code }}</strong>
+                        </a>
+                        {% else %}
+                        #{{ op.container_id }}
+                        {% endif %}
+                    </td>
+                    <td>{{ op.to_coordinate }}</td>
+                    <td>{{ op.vessel.vessel_name if op.vessel else '-' }}</td>
+                    <td>
+                        {% set sc = {'PENDING':'bg-secondary','IN_PROGRESS':'bg-warning text-dark','COMPLETED':'bg-success','CANCELLED':'bg-danger'} %}
+                        <span class="badge {{ sc.get(op.status,'bg-secondary') }}">{{ op.status }}</span>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="text-center text-muted py-3">Belum ada operasi discharging.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script id="data-dc-trend" type="application/json">{{ discharging_stats | tojson }}</script>
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const trendData = JSON.parse(document.getElementById('data-dc-trend').textContent);
+    initAreaChart('chart-dc-trend', trendData, 'date', 'count', 'Discharging', '#805ad5');
+
+    document.getElementById('select-dc-days').addEventListener('change', function() {
+        refreshChart('chart-dc-trend', 'discharging', this.value, 'date', 'count', '#805ad5', initAreaChart);
+    });
+});
+</script>
+{% endblock %}

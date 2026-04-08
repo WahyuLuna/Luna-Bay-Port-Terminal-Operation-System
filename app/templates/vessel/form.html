@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if vessel else 'Tambah' }} Kapal - Luna Bay Port TOS{% endblock %}
+{% block page_title %}{{ 'Edit Data Kapal' if vessel else 'Tambah Kapal Baru' }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-7">
+        <div class="card">
+            <div class="card-header">
+                <img src="{{ url_for('static', filename='icons/ship.svg') }}" class="app-icon" alt="Vessel">
+                {{ 'Edit: ' + vessel.vessel_name if vessel else 'Input Data Kapal Baru' }}
+            </div>
+            <div class="card-body">
+                <form method="POST"
+                      action="{{ url_for('vessel.edit_vessel', vessel_id=vessel.id) if vessel else url_for('vessel.new_vessel') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <div class="row g-3">
+                        <!-- Nama Kapal -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Nama Kapal <span class="text-danger">*</span></label>
+                            <input type="text" name="vessel_name" class="form-control"
+                                   value="{{ vessel.vessel_name if vessel else '' }}"
+                                   {% if vessel %}readonly{% endif %}
+                                   required placeholder="MV. Luna Star">
+                            {% if vessel %}<small class="text-muted">Tidak dapat diubah.</small>{% endif %}
+                        </div>
+
+                        <!-- Voyage Number -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Voyage Number <span class="text-danger">*</span></label>
+                            <input type="text" name="voyage_number" class="form-control"
+                                   value="{{ vessel.voyage_number if vessel else '' }}"
+                                   {% if vessel %}readonly{% endif %}
+                                   required placeholder="001W">
+                        </div>
+
+                        <!-- IMO -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">IMO Number</label>
+                            <input type="text" name="imo_number" class="form-control"
+                                   value="{{ vessel.imo_number or '' if vessel else '' }}"
+                                   placeholder="IMO1234567">
+                        </div>
+
+                        <!-- Vessel Type -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Tipe Kapal</label>
+                            <input type="text" name="vessel_type" class="form-control"
+                                   value="{{ vessel.vessel_type or '' if vessel else '' }}"
+                                   placeholder="Container Ship">
+                        </div>
+
+                        <!-- Capacity TEU -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Kapasitas (TEU)</label>
+                            <input type="number" name="capacity_teu" class="form-control" min="0"
+                                   value="{{ vessel.capacity_teu or '' if vessel else '' }}"
+                                   placeholder="2000">
+                        </div>
+
+                        <!-- Berth -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Nomor Dermaga</label>
+                            <input type="text" name="berth_number" class="form-control"
+                                   value="{{ vessel.berth_number or '' if vessel else '' }}"
+                                   placeholder="B-01">
+                        </div>
+
+                        <!-- ETA -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">ETA <span class="text-danger">*</span></label>
+                            <input type="datetime-local" name="eta" class="form-control" required
+                                   value="{{ vessel.eta.strftime('%Y-%m-%dT%H:%M') if vessel and vessel.eta else '' }}">
+                        </div>
+
+                        <!-- ETD -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">ETD</label>
+                            <input type="datetime-local" name="etd" class="form-control"
+                                   value="{{ vessel.etd.strftime('%Y-%m-%dT%H:%M') if vessel and vessel.etd else '' }}">
+                        </div>
+
+                        <!-- Containers to Load -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Kontainer Akan Dimuat</label>
+                            <input type="number" name="containers_to_load" class="form-control" min="0"
+                                   value="{{ vessel.containers_to_load or 0 if vessel else 0 }}">
+                        </div>
+
+                        <!-- Containers to Discharge -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Kontainer Akan Dibongkar</label>
+                            <input type="number" name="containers_to_discharge" class="form-control" min="0"
+                                   value="{{ vessel.containers_to_discharge or 0 if vessel else 0 }}">
+                        </div>
+
+                        <!-- Notes -->
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Catatan</label>
+                            <textarea name="notes" class="form-control" rows="3"
+                                      placeholder="Keterangan tambahan...">{{ vessel.notes or '' if vessel else '' }}</textarea>
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-2 mt-4">
+                        <button type="submit" class="btn btn-primary">
+                            {{ 'Simpan Perubahan' if vessel else 'Tambah Kapal' }}
+                        </button>
+                        <a href="{{ url_for('vessel.schedule') }}" class="btn btn-outline-secondary">Batal</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

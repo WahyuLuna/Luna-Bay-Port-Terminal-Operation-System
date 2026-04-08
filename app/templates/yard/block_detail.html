@@ -1,0 +1,241 @@
+{% extends "base.html" %}
+{% block title %}{{ block.block_code }} - Yard Detail - Luna Bay Port TOS{% endblock %}
+{% block page_title %}Yard Block {{ block.block_code }}{% endblock %}
+
+{% block extra_css %}
+<style>
+.yard-grid-container {
+    overflow-x: auto;
+}
+.tier-section {
+    margin-bottom: 1.5rem;
+}
+.tier-label {
+    font-weight: 700;
+    font-size: 0.9rem;
+    color: #4a5568;
+    margin-bottom: 0.5rem;
+    padding: 0.25rem 0.5rem;
+    background: #f7fafc;
+    border-radius: 0.25rem;
+    display: inline-block;
+}
+.yard-grid {
+    display: grid;
+    grid-template-columns: auto repeat(14, 1fr);
+    gap: 2px;
+    min-width: 700px;
+}
+.grid-header {
+    text-align: center;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: #718096;
+    padding: 4px 2px;
+    background: #f7fafc;
+}
+.row-label {
+    text-align: center;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: #718096;
+    padding: 4px 6px;
+    background: #f7fafc;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.grid-cell {
+    width: 100%;
+    aspect-ratio: 1.5;
+    min-height: 36px;
+    border: 1px solid #e2e8f0;
+    border-radius: 3px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.6rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    position: relative;
+}
+.grid-cell:hover {
+    transform: scale(1.1);
+    z-index: 10;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+}
+.grid-cell.empty {
+    background: #f0fff4;
+    border-color: #c6f6d5;
+    color: #a0aec0;
+}
+.grid-cell.occupied-dry-20 {
+    background: #bee3f8;
+    border-color: #63b3ed;
+    color: #2b6cb0;
+}
+.grid-cell.occupied-dry-40 {
+    background: #fefcbf;
+    border-color: #ecc94b;
+    color: #975a16;
+}
+.grid-cell.occupied-reefer {
+    background: #b2f5ea;
+    border-color: #38b2ac;
+    color: #285e61;
+}
+
+/* Tooltip */
+.grid-cell .cell-tooltip {
+    display: none;
+    position: absolute;
+    bottom: 105%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #2d3748;
+    color: #fff;
+    padding: 6px 10px;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    white-space: nowrap;
+    z-index: 100;
+    pointer-events: none;
+}
+.grid-cell:hover .cell-tooltip {
+    display: block;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Block Header -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <span class="badge {{ 'bg-info' if block.block_type == 'REEFER' else 'bg-primary' }} me-2">
+            {{ block.block_type }}
+        </span>
+        <span class="text-muted">
+            Kapasitas: {{ block.occupied_count }}/{{ block.max_capacity_teu }} TEU
+            ({{ block.occupancy_percent }}%)
+        </span>
+    </div>
+    <a href="{{ url_for('yard.overview') }}" class="btn btn-outline-secondary btn-sm">Kembali ke Overview</a>
+</div>
+
+<!-- Occupancy Bar -->
+{% set pct = block.occupancy_percent %}
+<div class="progress mb-4" style="height: 12px;">
+    <div class="progress-bar {{ 'bg-success' if pct < 50 else ('bg-warning' if pct < 80 else 'bg-danger') }}"
+         style="width: {{ pct }}%">
+        {{ pct }}%
+    </div>
+</div>
+
+<!-- Legend -->
+<div class="card mb-3">
+    <div class="card-body py-2 d-flex gap-3 flex-wrap">
+        <span><span class="grid-cell empty d-inline-block" style="width:20px;height:16px;min-height:auto;aspect-ratio:auto;cursor:default;"></span> Kosong</span>
+        <span><span class="grid-cell occupied-dry-20 d-inline-block" style="width:20px;height:16px;min-height:auto;aspect-ratio:auto;cursor:default;"></span> Dry 20ft</span>
+        <span><span class="grid-cell occupied-dry-40 d-inline-block" style="width:20px;height:16px;min-height:auto;aspect-ratio:auto;cursor:default;"></span> Dry 40ft</span>
+        <span><span class="grid-cell occupied-reefer d-inline-block" style="width:20px;height:16px;min-height:auto;aspect-ratio:auto;cursor:default;"></span> Reefer</span>
+    </div>
+</div>
+
+<!-- Grid per Tier (top-down: tier 3, 2, 1) -->
+{% for tier in [3, 2, 1] %}
+<div class="tier-section">
+    <div class="tier-label">Tier {{ tier }}</div>
+    <div class="yard-grid-container">
+        <div class="yard-grid">
+            <!-- Column headers -->
+            <div class="grid-header"></div>
+            {% for s in range(1, 15) %}
+            <div class="grid-header">S{{ "%02d"|format(s) }}</div>
+            {% endfor %}
+
+            <!-- Rows -->
+            {% for r in range(1, 7) %}
+            <div class="row-label">R{{ "%02d"|format(r) }}</div>
+            {% for s in range(1, 15) %}
+                {% set key = (s, r, tier) %}
+                {% set slot = grid.get(key) %}
+                {% if slot and slot.is_occupied and slot.container %}
+                    {% set c = slot.container %}
+                    {% if c.is_reefer %}
+                        {% set cell_class = 'occupied-reefer' %}
+                    {% elif c.size == '40FT' %}
+                        {% set cell_class = 'occupied-dry-40' %}
+                    {% else %}
+                        {% set cell_class = 'occupied-dry-20' %}
+                    {% endif %}
+                    <a href="{{ url_for('container.detail', id=c.id) }}" class="grid-cell {{ cell_class }}" style="text-decoration:none;">
+                        {{ c.iso_code[-4:] }}
+                        <div class="cell-tooltip">
+                            {{ c.iso_code }}<br>
+                            {{ c.container_type }} {{ c.size }}<br>
+                            {{ "{:,.0f}".format(c.weight_kg) }} kg
+                        </div>
+                    </a>
+                {% else %}
+                    <div class="grid-cell empty">
+                        <div class="cell-tooltip">
+                            {{ block.block_code }}-{{ "%02d"|format(s) }}-{{ "%02d"|format(r) }}-{{ tier }}<br>
+                            Kosong
+                        </div>
+                    </div>
+                {% endif %}
+            {% endfor %}
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endfor %}
+
+<!-- Container List in Block -->
+<div class="card mt-3">
+    <div class="card-header">
+        <img src="{{ url_for('static', filename='icons/container.svg') }}" class="app-icon" alt="Containers">
+        Kontainer di Blok {{ block.block_code }} ({{ containers_in_block|length }})
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>ISO Code</th>
+                        <th>Tipe</th>
+                        <th>Ukuran</th>
+                        <th>Berat</th>
+                        <th>Posisi</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in containers_in_block %}
+                    <tr>
+                        <td><a href="{{ url_for('container.detail', id=c.id) }}"><strong>{{ c.iso_code }}</strong></a></td>
+                        <td>{% if c.is_reefer %}<img src="{{ url_for('static', filename='icons/ice.svg') }}" class="app-icon" alt="Reefer"> Reefer{% else %}Dry{% endif %}</td>
+                        <td>{{ c.size }}</td>
+                        <td>{{ "{:,.0f}".format(c.weight_kg) }} kg</td>
+                        <td><code>{{ c.coordinate }}</code></td>
+                        <td>
+                            {% set badge_map = {'GI':'badge-gi','IY':'badge-iy','LD':'badge-ld','DC':'badge-dc','YM':'badge-ym','GO':'badge-go'} %}
+                            <span class="badge {{ badge_map.get(c.status, 'bg-secondary') }}">{{ c.status_label }}</span>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-3">Tidak ada kontainer di blok ini.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/yard_grid.js') }}"></script>
+{% endblock %}

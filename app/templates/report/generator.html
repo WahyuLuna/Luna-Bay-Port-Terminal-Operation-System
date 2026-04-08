@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% block title %}Generate Laporan — Luna Bay TOS{% endblock %}
+{% block page_title %}Generator Laporan{% endblock %}
+
+{% block extra_css %}
+<style>
+.report-card {
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+.report-card:hover, .report-card.selected {
+    border-color: #0d6efd;
+    box-shadow: 0 0 0 3px rgba(13,110,253,.15);
+}
+.report-card .report-icon { font-size: 2rem; }
+.param-group { display: none; }
+.param-group.active { display: block; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Left: pilih jenis report -->
+    <div class="col-lg-5">
+        <div class="card mb-3">
+            <div class="card-header fw-semibold">1. Pilih Jenis Laporan</div>
+            <div class="card-body">
+                <div class="row g-2">
+                    {% set report_types = [
+                        ('daily', '<img src="' ~ url_for('static', filename='icons/clock.svg') ~ '" class="app-icon" style="width:1.5rem;height:1.5rem;filter:none;" alt="Harian">', 'Operasi Harian', 'Gate-in, gate-out, loading, discharging per hari'),
+                        ('yard', '<img src="' ~ url_for('static', filename='icons/container.svg') ~ '" class="app-icon" style="width:1.5rem;height:1.5rem;filter:none;" alt="Yard">', 'Kondisi Yard', 'Occupancy per blok, utilisasi keseluruhan'),
+                        ('dwell', '<img src="' ~ url_for('static', filename='icons/clock.svg') ~ '" class="app-icon" style="width:1.5rem;height:1.5rem;filter:none;" alt="Dwell">', 'Dwell Time', 'Distribusi dwell time & kontainer overstay'),
+                        ('vessel', '<img src="' ~ url_for('static', filename='icons/ship.svg') ~ '" class="app-icon" style="width:1.5rem;height:1.5rem;filter:none;" alt="Vessel">', 'Manifest Kapal', 'Muatan & bongkaran per vessel'),
+                        ('throughput', '<img src="' ~ url_for('static', filename='icons/chart.svg') ~ '" class="app-icon" style="width:1.5rem;height:1.5rem;filter:none;" alt="Throughput">', 'Throughput Bulanan', 'Volume operasi breakdown per hari'),
+                    ] %}
+                    {% for rtype, icon, name, desc in report_types %}
+                    <div class="col-12">
+                        <div class="report-card card p-2 d-flex flex-row align-items-center gap-3"
+                             data-type="{{ rtype }}" onclick="selectReport('{{ rtype }}')">
+                            <div class="report-icon">{{ icon | safe }}</div>
+                            <div>
+                                <div class="fw-semibold">{{ name }}</div>
+                                <small class="text-muted">{{ desc }}</small>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right: parameter + generate -->
+    <div class="col-lg-7">
+        <form method="POST" action="{{ url_for('report.generate') }}" id="reportForm">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="report_type" id="reportTypeInput">
+
+            <div class="card mb-3">
+                <div class="card-header fw-semibold">2. Parameter</div>
+                <div class="card-body" id="paramArea">
+                    <p class="text-muted" id="noTypeMsg">
+                        &#8592; Pilih jenis laporan terlebih dahulu
+                    </p>
+
+                    <!-- Daily params -->
+                    <div class="param-group" id="param-daily">
+                        <div class="mb-3">
+                            <label class="form-label">Tanggal</label>
+                            <input type="date" name="report_date" class="form-control"
+                                   value="{{ today }}">
+                        </div>
+                    </div>
+
+                    <!-- Yard params — tidak ada parameter khusus -->
+                    <div class="param-group" id="param-yard">
+                        <p class="text-muted">Laporan dibuat berdasarkan kondisi yard <strong>saat ini</strong>.</p>
+                    </div>
+
+                    <!-- Dwell params -->
+                    <div class="param-group" id="param-dwell">
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label class="form-label">Dari Tanggal</label>
+                                <input type="date" name="start_date" class="form-control"
+                                       value="{{ today }}">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label">Sampai Tanggal</label>
+                                <input type="date" name="end_date" class="form-control"
+                                       value="{{ today }}">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Vessel params -->
+                    <div class="param-group" id="param-vessel">
+                        <div class="mb-3">
+                            <label class="form-label">Pilih Kapal</label>
+                            <select name="vessel_id" class="form-select">
+                                <option value="">-- Pilih Vessel --</option>
+                                {% for v in vessels %}
+                                <option value="{{ v.id }}">{{ v.vessel_name }} ({{ v.voyage_number or '-' }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Throughput params -->
+                    <div class="param-group" id="param-throughput">
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label class="form-label">Bulan</label>
+                                <select name="month" class="form-select">
+                                    {% for m in range(1, 13) %}
+                                    <option value="{{ m }}">{{ ['Januari','Februari','Maret','April','Mei','Juni',
+                                        'Juli','Agustus','September','Oktober','November','Desember'][m-1] }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label">Tahun</label>
+                                <input type="number" name="year" class="form-control"
+                                       value="{{ today[:4] }}" min="2020" max="2030">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header fw-semibold">3. Format Output</div>
+                <div class="card-body">
+                    <div class="d-flex gap-3 mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="format"
+                                   id="fmtPDF" value="pdf" checked>
+                            <label class="form-check-label" for="fmtPDF">
+                                <img src="{{ url_for('static', filename='icons/doc.svg') }}" class="app-icon" alt="PDF"> PDF
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="format"
+                                   id="fmtXLS" value="excel">
+                            <label class="form-check-label" for="fmtXLS">
+                                <img src="{{ url_for('static', filename='icons/chart.svg') }}" class="app-icon" alt="Excel"> Excel (.xlsx)
+                            </label>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-success" id="generateBtn" disabled>
+                        &#11015; Generate & Download Laporan
+                    </button>
+                    <a href="{{ url_for('report.history') }}" class="btn btn-outline-secondary ms-2">
+                        <img src="{{ url_for('static', filename='icons/doc.svg') }}" class="app-icon" alt="Riwayat"> Riwayat Laporan
+                    </a>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function selectReport(type) {
+    // Update card selection
+    document.querySelectorAll('.report-card').forEach(c => c.classList.remove('selected'));
+    document.querySelector(`[data-type="${type}"]`).classList.add('selected');
+
+    // Update hidden input
+    document.getElementById('reportTypeInput').value = type;
+
+    // Show/hide param groups
+    document.querySelectorAll('.param-group').forEach(g => g.classList.remove('active'));
+    const group = document.getElementById(`param-${type}`);
+    if (group) group.classList.add('active');
+
+    document.getElementById('noTypeMsg').style.display = 'none';
+    document.getElementById('generateBtn').disabled = false;
+}
+</script>
+{% endblock %}

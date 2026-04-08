@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Manajemen User — Luna Bay TOS{% endblock %}
+{% block page_title %}Manajemen User{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <span class="text-muted small">Total: <strong>{{ users|length }}</strong> user</span>
+    <a href="{{ url_for('admin.user_add') }}" class="btn btn-primary btn-sm">
+        &#43; Tambah User
+    </a>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover table-sm mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>#</th>
+                        <th>Username</th>
+                        <th>Nama Lengkap</th>
+                        <th>Email</th>
+                        <th>Role</th>
+                        <th>Status</th>
+                        <th>Login Terakhir</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in users %}
+                    <tr class="{% if not u.is_active %}table-secondary{% endif %}">
+                        <td class="text-muted small">{{ u.id }}</td>
+                        <td class="fw-semibold small">{{ u.username }}</td>
+                        <td class="small">{{ u.full_name }}</td>
+                        <td class="small text-muted">{{ u.email }}</td>
+                        <td>
+                            <span class="badge
+                                {% if u.role == 'SA' %}bg-danger
+                                {% elif u.role == 'DA' %}bg-info
+                                {% elif u.role == 'OP' %}bg-warning text-dark
+                                {% elif u.role == 'DR' %}bg-primary
+                                {% else %}bg-secondary{% endif %}">
+                                {{ u.role_name }}
+                            </span>
+                        </td>
+                        <td>
+                            {% if u.is_active %}
+                                <span class="badge bg-success">Aktif</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Nonaktif</span>
+                            {% endif %}
+                        </td>
+                        <td class="small text-muted">
+                            {% if u.last_login %}
+                                {{ u.last_login.strftime('%d %b %Y %H:%M') }}
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="d-flex gap-1">
+                                <a href="{{ url_for('admin.user_edit', user_id=u.id) }}"
+                                   class="btn btn-outline-primary btn-sm">&#9998; Edit</a>
+                                {% if u.role != 'SA' %}
+                                <form method="POST" action="{{ url_for('admin.user_toggle', user_id=u.id) }}"
+                                      onsubmit="return confirm('{{ 'Nonaktifkan' if u.is_active else 'Aktifkan' }} user {{ u.username }}?')">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit"
+                                            class="btn btn-sm {% if u.is_active %}btn-outline-danger{% else %}btn-outline-success{% endif %}">
+                                        {% if u.is_active %}&#10005; Nonaktifkan{% else %}&#10003; Aktifkan{% endif %}
+                                    </button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="8" class="text-center text-muted py-4">Belum ada user.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

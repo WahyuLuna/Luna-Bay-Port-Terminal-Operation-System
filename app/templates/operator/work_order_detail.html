@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Work Order #{{ operation.id }} - Luna Bay Port TOS{% endblock %}
+{% block page_title %}Work Order #{{ operation.id }}{% endblock %}
+
+{% block extra_css %}
+<style>
+.wo-position-big {
+    background: linear-gradient(135deg, #2b6cb0 0%, #38b2ac 100%);
+    color: #fff;
+    padding: 1.5rem 2rem;
+    border-radius: 0.75rem;
+    font-family: 'Courier New', monospace;
+    font-size: 2rem;
+    font-weight: 700;
+    text-align: center;
+    letter-spacing: 3px;
+}
+.wo-container-info {
+    font-size: 1.5rem;
+    font-weight: 700;
+    text-align: center;
+    padding: 1rem;
+    background: #f7fafc;
+    border-radius: 0.5rem;
+    border: 2px solid #e2e8f0;
+}
+.wo-arrow {
+    font-size: 3rem;
+    color: #805ad5;
+    text-align: center;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <!-- Operation Type -->
+        <div class="text-center mb-4">
+            {% set type_colors = {'GATE_IN':'primary','GATE_OUT':'secondary','LOADING':'warning text-dark','DISCHARGING':'info','YARD_MOVE':'dark'} %}
+            <span class="badge bg-{{ type_colors.get(operation.operation_type, 'secondary') }}" style="font-size:1.25rem;padding:0.5rem 1.5rem;">
+                {{ operation.type_label }}
+            </span>
+            <span class="badge bg-{{ 'info' if operation.status == 'IN_PROGRESS' else 'warning text-dark' }} ms-2" style="font-size:1rem;padding:0.5rem 1rem;">
+                {{ operation.status }}
+            </span>
+        </div>
+
+        <!-- Container -->
+        <div class="wo-container-info mb-3">
+            <img src="{{ url_for('static', filename='icons/container.svg') }}" class="app-icon" alt="Container">
+            {{ operation.container.iso_code }}
+            <br>
+            <small class="text-muted" style="font-size:0.9rem;">
+                {{ operation.container.container_type }} {{ operation.container.size }} |
+                {{ "{:,.0f}".format(operation.container.weight_kg) }} kg
+            </small>
+        </div>
+
+        <!-- From Position -->
+        {% if operation.from_block %}
+        <div class="text-center mb-2">
+            <small class="text-muted">DARI POSISI</small>
+        </div>
+        <div class="wo-position-big mb-3">
+            {{ operation.from_coordinate }}
+        </div>
+        {% endif %}
+
+        {% if operation.from_block and operation.to_block %}
+        <div class="wo-arrow mb-2">&#11015;&#65039;</div>
+        {% endif %}
+
+        <!-- To Position -->
+        {% if operation.to_block %}
+        <div class="text-center mb-2">
+            <small class="text-muted">LETAKKAN DI POSISI</small>
+        </div>
+        <div class="wo-position-big mb-3">
+            {{ operation.to_coordinate }}
+        </div>
+        {% endif %}
+
+        <!-- Breakdown -->
+        {% if operation.to_block %}
+        <div class="row text-center mb-4 g-2">
+            <div class="col-3">
+                <div class="card"><div class="card-body py-2">
+                    <small class="text-muted d-block">Block</small>
+                    <strong style="font-size:1.25rem;">{{ operation.to_block }}</strong>
+                </div></div>
+            </div>
+            <div class="col-3">
+                <div class="card"><div class="card-body py-2">
+                    <small class="text-muted d-block">Slot</small>
+                    <strong style="font-size:1.25rem;">{{ "%02d"|format(operation.to_slot) }}</strong>
+                </div></div>
+            </div>
+            <div class="col-3">
+                <div class="card"><div class="card-body py-2">
+                    <small class="text-muted d-block">Row</small>
+                    <strong style="font-size:1.25rem;">{{ "%02d"|format(operation.to_row) }}</strong>
+                </div></div>
+            </div>
+            <div class="col-3">
+                <div class="card"><div class="card-body py-2">
+                    <small class="text-muted d-block">Tier</small>
+                    <strong style="font-size:1.25rem;">{{ operation.to_tier }}</strong>
+                </div></div>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if operation.notes %}
+        <div class="alert alert-secondary">
+            <small class="fw-semibold">Catatan:</small> {{ operation.notes }}
+        </div>
+        {% endif %}
+
+        <!-- Actions -->
+        <div class="d-flex gap-2 justify-content-center">
+            <a href="{{ url_for('operator.work_orders') }}" class="btn btn-outline-secondary">Kembali</a>
+            {% if operation.status in ['PENDING', 'IN_PROGRESS'] %}
+            <form method="POST" action="{{ url_for('operator.complete_work_order', id=operation.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-success btn-lg">
+                    <img src="{{ url_for('static', filename='icons/checkmark.svg') }}" class="app-icon" alt="Complete">
+                    Konfirmasi Selesai
+                </button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

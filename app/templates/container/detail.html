@@ -1,0 +1,262 @@
+{% extends "base.html" %}
+{% block title %}{{ container.iso_code }} - Luna Bay Port TOS{% endblock %}
+{% block page_title %}Detail Kontainer{% endblock %}
+
+{% block content %}
+<!-- Header -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h4 class="mb-1">
+            <img src="{{ url_for('static', filename='icons/container.svg') }}" class="app-icon" alt="Container">
+            {{ container.iso_code }}
+            {% set badge_map = {'GI':'badge-gi','IY':'badge-iy','LD':'badge-ld','DC':'badge-dc','YM':'badge-ym','GO':'badge-go'} %}
+            <span class="badge {{ badge_map.get(container.status, 'bg-secondary') }} ms-2">{{ container.status_label }}</span>
+            {% if container.is_reefer %}
+            <span class="badge bg-info ms-1"><img src="{{ url_for('static', filename='icons/ice.svg') }}" class="app-icon" alt="Reefer"> Reefer</span>
+            {% endif %}
+        </h4>
+    </div>
+    <div class="d-flex gap-2">
+        {% if current_user.role in ['SA', 'DE'] %}
+        <a href="{{ url_for('container.edit', id=container.id) }}" class="btn btn-outline-primary btn-sm">Edit</a>
+        {% endif %}
+        <a href="{{ url_for('container.list') }}" class="btn btn-outline-secondary btn-sm">Kembali</a>
+    </div>
+</div>
+
+<div class="row g-3">
+    <!-- Info Utama -->
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header">Informasi Kontainer</div>
+            <div class="card-body">
+                <table class="table table-sm table-borderless mb-0">
+                    <tr>
+                        <td class="text-muted" style="width:40%">ISO Code</td>
+                        <td class="fw-semibold">{{ container.iso_code }}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted">Tipe</td>
+                        <td>
+                            {% if container.is_reefer %}
+                            <img src="{{ url_for('static', filename='icons/ice.svg') }}" class="app-icon" alt="Reefer"> Reefer
+                            {% else %}Dry{% endif %}
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted">Ukuran</td>
+                        <td>{{ container.size }} ({{ container.teu }} TEU)</td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted">Berat</td>
+                        <td>{{ "{:,.0f}".format(container.weight_kg) }} kg</td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted">Seal Number</td>
+                        <td>{{ container.seal_number or '-' }}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted">Shipper</td>
+                        <td>{{ container.shipper or '-' }}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted">Consignee</td>
+                        <td>{{ container.consignee or '-' }}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted">Cargo</td>
+                        <td>{{ container.cargo_desc or '-' }}</td>
+                    </tr>
+                    {% if container.vessel %}
+                    <tr>
+                        <td class="text-muted">Vessel</td>
+                        <td>{{ container.vessel.vessel_name }} (V.{{ container.vessel.voyage_number }})</td>
+                    </tr>
+                    {% endif %}
+                    {% if container.notes %}
+                    <tr>
+                        <td class="text-muted">Catatan</td>
+                        <td>{{ container.notes }}</td>
+                    </tr>
+                    {% endif %}
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Posisi & Waktu -->
+    <div class="col-lg-6">
+        <div class="card mb-3">
+            <div class="card-header">Posisi Yard</div>
+            <div class="card-body text-center">
+                {% if container.current_block %}
+                <div class="yard-position-display mb-2">
+                    <span class="position-code">{{ container.coordinate }}</span>
+                </div>
+                <div class="row text-center">
+                    <div class="col">
+                        <small class="text-muted d-block">Block</small>
+                        <strong>{{ container.current_block }}</strong>
+                    </div>
+                    <div class="col">
+                        <small class="text-muted d-block">Slot</small>
+                        <strong>{{ "%02d"|format(container.current_slot) }}</strong>
+                    </div>
+                    <div class="col">
+                        <small class="text-muted d-block">Row</small>
+                        <strong>{{ "%02d"|format(container.current_row) }}</strong>
+                    </div>
+                    <div class="col">
+                        <small class="text-muted d-block">Tier</small>
+                        <strong>{{ container.current_tier }}</strong>
+                    </div>
+                </div>
+                {% else %}
+                <p class="text-muted mb-0">Kontainer belum ditempatkan di yard.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">Tracking Waktu</div>
+            <div class="card-body">
+                <table class="table table-sm table-borderless mb-0">
+                    <tr>
+                        <td class="text-muted" style="width:40%">Gate In</td>
+                        <td>{{ container.gate_in_time.strftime('%d/%m/%Y %H:%M') if container.gate_in_time else '-' }}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted">Gate Out</td>
+                        <td>{{ container.gate_out_time.strftime('%d/%m/%Y %H:%M') if container.gate_out_time else '-' }}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted">Dwell Time</td>
+                        <td>
+                            {% if container.dwell_time_hours %}
+                                {{ "%.1f"|format(container.dwell_time_hours|float) }} jam
+                            {% elif container.gate_in_time and not container.gate_out_time %}
+                                <span class="text-warning">Masih di pelabuhan</span>
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted">Kategori Dwell</td>
+                        <td>
+                            {% set dwell_colors = {'SHORT': 'success', 'NORMAL': 'warning', 'LONG': 'danger', 'N/A': 'secondary'} %}
+                            <span class="badge bg-{{ dwell_colors.get(container.dwell_category, 'secondary') }}">
+                                {{ container.dwell_category }}
+                            </span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted">Dibuat</td>
+                        <td>{{ container.created_at.strftime('%d/%m/%Y %H:%M') if container.created_at else '-' }}</td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Riwayat Operasi -->
+<div class="card mt-3">
+    <div class="card-header">
+        <img src="{{ url_for('static', filename='icons/clock.svg') }}" class="app-icon" alt="History"> Riwayat Operasi
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>Waktu</th>
+                        <th>Operasi</th>
+                        <th>Dari</th>
+                        <th>Ke</th>
+                        <th>Status</th>
+                        <th>Operator</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for op in operations %}
+                    <tr>
+                        <td>{{ op.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
+                        <td>
+                            {% set type_colors = {'GATE_IN':'primary','GATE_OUT':'secondary','LOADING':'warning','DISCHARGING':'info','YARD_MOVE':'dark'} %}
+                            <span class="badge bg-{{ type_colors.get(op.operation_type, 'secondary') }}">
+                                {{ op.type_label }}
+                            </span>
+                        </td>
+                        <td>{{ op.from_coordinate }}</td>
+                        <td>{{ op.to_coordinate }}</td>
+                        <td>
+                            {% set st_colors = {'PENDING':'warning','IN_PROGRESS':'info','COMPLETED':'success','CANCELLED':'danger'} %}
+                            <span class="badge bg-{{ st_colors.get(op.status, 'secondary') }}">{{ op.status }}</span>
+                        </td>
+                        <td>{{ op.performer.full_name if op.performer else '-' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-3">Belum ada riwayat operasi.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Dokumen -->
+<div class="card mt-3">
+    <div class="card-header">
+        <img src="{{ url_for('static', filename='icons/doc.svg') }}" class="app-icon" alt="Documents"> Dokumen Terkait
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>Tipe</th>
+                        <th>Nama File</th>
+                        <th>Ukuran</th>
+                        <th>Diupload</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for doc in container.documents %}
+                    <tr>
+                        <td><span class="badge bg-secondary">{{ doc.type_label }}</span></td>
+                        <td>{{ doc.doc_name }}</td>
+                        <td>{{ doc.file_size_kb }} KB</td>
+                        <td>{{ doc.uploaded_at.strftime('%d/%m/%Y %H:%M') if doc.uploaded_at else '-' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="4" class="text-center text-muted py-3">Belum ada dokumen.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.yard-position-display {
+    background: linear-gradient(135deg, #2b6cb0 0%, #38b2ac 100%);
+    border-radius: 0.5rem;
+    padding: 1rem;
+    display: inline-block;
+}
+.position-code {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: 2px;
+    font-family: 'Courier New', monospace;
+}
+</style>
+{% endblock %}

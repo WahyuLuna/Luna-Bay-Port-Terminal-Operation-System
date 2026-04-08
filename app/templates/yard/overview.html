@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}Yard Overview - Luna Bay Port TOS{% endblock %}
+{% block page_title %}Yard Overview{% endblock %}
+
+{% block extra_css %}
+<style>
+.block-card {
+    border: 2px solid #e2e8f0;
+    border-radius: 0.5rem;
+    padding: 0.75rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-decoration: none;
+    color: inherit;
+    display: block;
+}
+.block-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    border-color: var(--primary-color);
+    color: inherit;
+}
+.block-card .block-code {
+    font-size: 1.1rem;
+    font-weight: 700;
+    font-family: 'Courier New', monospace;
+}
+.block-card .block-type {
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+.block-card .occupancy-bar {
+    height: 6px;
+    border-radius: 3px;
+    background: #e2e8f0;
+    margin: 0.4rem 0;
+    overflow: hidden;
+}
+.block-card .occupancy-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.3s ease;
+}
+.block-card .occupancy-text {
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+/* Occupancy color coding */
+.occ-low .occupancy-fill { background-color: #38a169; }
+.occ-mid .occupancy-fill { background-color: #d69e2e; }
+.occ-high .occupancy-fill { background-color: #e53e3e; }
+.occ-low .occupancy-text { color: #38a169; }
+.occ-mid .occupancy-text { color: #d69e2e; }
+.occ-high .occupancy-text { color: #e53e3e; }
+
+.block-card.reefer {
+    border-color: #38b2ac;
+    background: #f0fffe;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- KPI Summary -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="kpi-card">
+            <div class="kpi-label">Total Blok Aktif</div>
+            <div class="kpi-value">{{ blocks|length }}</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="kpi-card accent">
+            <div class="kpi-label">Yard Occupancy</div>
+            <div class="kpi-value">{{ "%.1f"|format(overall_occupancy) }}%</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="kpi-card success">
+            <div class="kpi-label">Total TEU Terisi</div>
+            <div class="kpi-value">{{ total_occupied }}</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="kpi-card warning">
+            <div class="kpi-label">Kapasitas Total</div>
+            <div class="kpi-value">{{ total_capacity }} TEU</div>
+        </div>
+    </div>
+</div>
+
+<!-- Legend -->
+<div class="card mb-3">
+    <div class="card-body py-2 d-flex gap-4 flex-wrap">
+        <span><span class="badge" style="background:#38a169">&nbsp;&nbsp;</span> Rendah (&lt;50%)</span>
+        <span><span class="badge" style="background:#d69e2e">&nbsp;&nbsp;</span> Sedang (50-80%)</span>
+        <span><span class="badge" style="background:#e53e3e">&nbsp;&nbsp;</span> Tinggi (&gt;80%)</span>
+        <span><span class="badge" style="background:#38b2ac">&nbsp;&nbsp;</span> Blok Reefer</span>
+    </div>
+</div>
+
+<!-- General Blocks -->
+<h6 class="text-muted mb-2">
+    <img src="{{ url_for('static', filename='icons/container.svg') }}" class="app-icon" alt="General">
+    Blok General (A01 - A40)
+</h6>
+<div class="row g-2 mb-4">
+    {% for b in blocks if b.block_type == 'GENERAL' %}
+    {% set pct = b.occupancy_percent %}
+    {% set occ_class = 'occ-low' if pct < 50 else ('occ-mid' if pct < 80 else 'occ-high') %}
+    <div class="col-6 col-sm-4 col-md-3 col-lg-2">
+        <a href="{{ url_for('yard.block_detail', block_code=b.block_code) }}" class="block-card {{ occ_class }}">
+            <div class="block-code">{{ b.block_code }}</div>
+            <div class="block-type text-muted">General</div>
+            <div class="occupancy-bar">
+                <div class="occupancy-fill" style="width: {{ pct }}%"></div>
+            </div>
+            <div class="occupancy-text">{{ pct }}%</div>
+            <small class="text-muted">{{ b.occupied_count }}/{{ b.max_capacity_teu }}</small>
+        </a>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Reefer Blocks -->
+<h6 class="text-muted mb-2">
+    <img src="{{ url_for('static', filename='icons/ice.svg') }}" class="app-icon" alt="Reefer">
+    Blok Reefer (R01 - R05)
+</h6>
+<div class="row g-2 mb-4">
+    {% for b in blocks if b.block_type == 'REEFER' %}
+    {% set pct = b.occupancy_percent %}
+    {% set occ_class = 'occ-low' if pct < 50 else ('occ-mid' if pct < 80 else 'occ-high') %}
+    <div class="col-6 col-sm-4 col-md-3 col-lg-2">
+        <a href="{{ url_for('yard.block_detail', block_code=b.block_code) }}" class="block-card reefer {{ occ_class }}">
+            <div class="block-code">{{ b.block_code }}</div>
+            <div class="block-type" style="color:#38b2ac;">Reefer</div>
+            <div class="occupancy-bar">
+                <div class="occupancy-fill" style="width: {{ pct }}%"></div>
+            </div>
+            <div class="occupancy-text">{{ pct }}%</div>
+            <small class="text-muted">{{ b.occupied_count }}/{{ b.max_capacity_teu }}</small>
+        </a>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/yard_grid.js') }}"></script>
+{% endblock %}

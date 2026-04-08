@@ -1,0 +1,427 @@
+{% extends "base.html" %}
+{% block title %}Gate In - Luna Bay Port TOS{% endblock %}
+{% block page_title %}Operasi Gate In{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+    <!-- Form Gate In -->
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-header">
+                <img src="{{ url_for('static', filename='icons/truck-gate-in.svg') }}" class="app-icon" alt="Gate In">
+                Registrasi Gate In Kontainer
+            </div>
+            <div class="card-body">
+                <form method="POST" id="gateInForm">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="force_weight" id="forceWeightField" value="false">
+
+                    <!-- Pilih kontainer atau buat baru -->
+                    <div class="mb-3">
+                        <label for="iso_code" class="form-label fw-semibold">ISO Code Kontainer <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="iso_code" name="iso_code"
+                               placeholder="Ketik ISO Code (contoh: MSCU1234567)"
+                               maxlength="11" required autocomplete="off"
+                               value="{{ form_data.get('iso_code', '') if form_data else '' }}">
+                        <div class="form-text">Kontainer yang sudah terdaftar akan otomatis terdeteksi.</div>
+                        <div id="containerInfo" class="mt-2" style="display:none;"></div>
+                    </div>
+
+                    <div id="newContainerFields" style="display:none;">
+                        <div class="alert alert-info py-2">
+                            <small>Kontainer baru - lengkapi data berikut:</small>
+                        </div>
+                        <div class="row mb-3">
+                            <div class="col-md-4">
+                                <label class="form-label">Tipe</label>
+                                <select class="form-select" name="container_type">
+                                    <option value="DRY" {% if form_data and form_data.get('container_type') == 'DRY' %}selected{% endif %}>Dry</option>
+                                    <option value="REEFER" {% if form_data and form_data.get('container_type') == 'REEFER' %}selected{% endif %}>Reefer</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Ukuran</label>
+                                <select class="form-select" name="size">
+                                    <option value="20FT" {% if form_data and form_data.get('size') == '20FT' %}selected{% endif %}>20ft</option>
+                                    <option value="40FT" {% if form_data and form_data.get('size') == '40FT' %}selected{% endif %}>40ft</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Berat (kg)</label>
+                                <input type="number" class="form-control" name="weight_kg"
+                                    value="{{ form_data.get('weight_kg', 0) if form_data else 0 }}" min="0" step="0.01">
+                            </div>
+                        </div>
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Shipper</label>
+                                <input type="text" class="form-control" name="shipper" placeholder="Nama pengirim"
+                                    value="{{ form_data.get('shipper', '') if form_data else '' }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Consignee</label>
+                                <input type="text" class="form-control" name="consignee" placeholder="Nama penerima"
+                                    value="{{ form_data.get('consignee', '') if form_data else '' }}">
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr>
+
+                    <!-- Target Posisi Yard -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Posisi Yard Tujuan <span class="text-danger">*</span></label>
+                        <div class="row g-2">
+                            <div class="col-md-3">
+                                <label class="form-label small text-muted">Block</label>
+                                <select class="form-select" name="to_block" id="toBlock" required>
+                                    <option value="">Pilih Block</option>
+                                    {% for b in blocks %}
+                                    <option value="{{ b.block_code }}" data-type="{{ b.block_type }}"
+                                        {% if form_data and form_data.get('to_block') == b.block_code %}selected{% endif %}>
+                                        {{ b.block_code }} ({{ b.block_type }})
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small text-muted">Slot (1-14)</label>
+                                <input type="number" class="form-control" name="to_slot" id="toSlot" min="1" max="14" required placeholder="Slot"
+                                    value="{{ form_data.get('to_slot', '') if form_data else '' }}">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small text-muted">Row (1-6)</label>
+                                <input type="number" class="form-control" name="to_row" id="toRow" min="1" max="6" required placeholder="Row"
+                                    value="{{ form_data.get('to_row', '') if form_data else '' }}">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small text-muted">Tier (1-3)</label>
+                                <input type="number" class="form-control" name="to_tier" id="toTier" min="1" max="3" required placeholder="Tier"
+                                    value="{{ form_data.get('to_tier', '') if form_data else '' }}">
+                            </div>
+                        </div>
+                        <div id="slotStatusIndicator" class="mt-2" style="display:none;"></div>
+                    </div>
+
+                    <!-- Notes -->
+                    <div class="mb-3">
+                        <label class="form-label">Catatan</label>
+                        <textarea class="form-control" name="notes" rows="2" placeholder="Catatan operasi (opsional)">{{ form_data.get('notes', '') if form_data else '' }}</textarea>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100">
+                        <img src="{{ url_for('static', filename='icons/truck-gate-in.svg') }}" class="app-icon" alt="Gate In">
+                        Proses Gate In
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Gate In -->
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-header">
+                <img src="{{ url_for('static', filename='icons/clock.svg') }}" class="app-icon" alt="Recent">
+                Gate In Terbaru Hari Ini
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>ISO Code</th>
+                                <th>Tipe</th>
+                                <th>Posisi</th>
+                                <th>Waktu</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for op in recent_ops %}
+                            <tr>
+                                <td><strong>{{ op.container.iso_code }}</strong></td>
+                                <td>{{ op.container.container_type }}</td>
+                                <td><code>{{ op.to_coordinate }}</code></td>
+                                <td>{{ op.completed_at.strftime('%H:%M') if op.completed_at else op.created_at.strftime('%H:%M') }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="4" class="text-center text-muted py-3">Belum ada gate-in hari ini.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Stats -->
+        <div class="card mt-3">
+            <div class="card-header">Statistik Hari Ini</div>
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-4">
+                        <div class="kpi-value" style="font-size:1.5rem;font-weight:700;color:#2b6cb0;">{{ stats.gate_in_today|default(0) }}</div>
+                        <small class="text-muted">Gate In</small>
+                    </div>
+                    <div class="col-4">
+                        <div class="kpi-value" style="font-size:1.5rem;font-weight:700;color:#38a169;">{{ stats.in_yard|default(0) }}</div>
+                        <small class="text-muted">In Yard</small>
+                    </div>
+                    <div class="col-4">
+                        <div class="kpi-value" style="font-size:1.5rem;font-weight:700;color:#38b2ac;">{{ "%.1f"|format(stats.yard_occupancy|default(0)) }}%</div>
+                        <small class="text-muted">Occupancy</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- Modal Konfirmasi Peringatan Berat -->
+<div class="modal fade" id="weightWarningModal" tabindex="-1" aria-labelledby="weightWarningModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-warning">
+            <div class="modal-header bg-warning bg-opacity-10">
+                <h5 class="modal-title" id="weightWarningModalLabel">
+                    &#9888; Peringatan Penumpukan Berat
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body" id="weightWarningBody">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    Batal — Ubah Posisi
+                </button>
+                <button type="button" class="btn btn-warning" id="btnConfirmForceWeight">
+                    &#9888; Ya, Tetap Tumpuk
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if weight_warnings %}
+<script>
+// Tampilkan modal secara otomatis jika server mengembalikan warning berat
+window._serverWeightWarnings = {{ weight_warnings | tojson }};
+</script>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const isoInput = document.getElementById('iso_code');
+    const infoDiv = document.getElementById('containerInfo');
+    const newFields = document.getElementById('newContainerFields');
+    const toBlock = document.getElementById('toBlock');
+    const toSlot = document.getElementById('toSlot');
+    const toRow = document.getElementById('toRow');
+    const toTier = document.getElementById('toTier');
+    const slotIndicator = document.getElementById('slotStatusIndicator');
+    const forceWeightField = document.getElementById('forceWeightField');
+    const gateInForm = document.getElementById('gateInForm');
+    const weightModal = new bootstrap.Modal(document.getElementById('weightWarningModal'));
+    let searchTimeout;
+    let slotCheckTimeout;
+    let detectedContainerId = null;
+
+    // --- ISO Code auto-detect ---
+    isoInput.addEventListener('input', function() {
+        this.value = this.value.toUpperCase();
+        clearTimeout(searchTimeout);
+        const val = this.value.trim();
+        detectedContainerId = null;
+
+        if (val.length >= 4) {
+            searchTimeout = setTimeout(function() {
+                fetch('/api/container/search?iso=' + encodeURIComponent(val))
+                    .then(r => r.json())
+                    .then(data => {
+                        if (data.found) {
+                            detectedContainerId = data.id;
+                            infoDiv.innerHTML = '<div class="alert alert-success py-2 mb-0"><strong>' + data.iso_code + '</strong> - ' + data.container_type + ' ' + data.size + ' | ' + data.status_label + '</div>';
+                            infoDiv.style.display = 'block';
+                            newFields.style.display = 'none';
+                            // Re-cek slot jika posisi sudah terisi
+                            if (toBlock.value && toSlot.value && toRow.value && toTier.value) {
+                                checkSlotStatus();
+                            }
+                        } else if (val.length === 11) {
+                            infoDiv.innerHTML = '<div class="alert alert-warning py-2 mb-0">Kontainer baru - belum terdaftar.</div>';
+                            infoDiv.style.display = 'block';
+                            newFields.style.display = 'block';
+                        } else {
+                            infoDiv.style.display = 'none';
+                            newFields.style.display = 'none';
+                        }
+                    })
+                    .catch(() => {
+                        infoDiv.style.display = 'none';
+                    });
+            }, 300);
+        } else {
+            infoDiv.style.display = 'none';
+            newFields.style.display = 'none';
+        }
+    });
+
+    // --- Yard slot status check (termasuk weight warning preview) ---
+    function checkSlotStatus() {
+        const block = toBlock.value;
+        const slot = toSlot.value;
+        const row = toRow.value;
+        const tier = toTier.value;
+
+        if (!block || !slot || !row || !tier) {
+            slotIndicator.style.display = 'none';
+            return;
+        }
+
+        clearTimeout(slotCheckTimeout);
+        slotCheckTimeout = setTimeout(function() {
+            // Gunakan validate-placement agar bisa dapat weight warnings
+            const params = new URLSearchParams({ block, slot, row, tier });
+            if (detectedContainerId) params.set('container_id', detectedContainerId);
+            else if (isoInput.value.length >= 11) params.set('iso_code', isoInput.value.trim());
+
+            fetch('/api/yard/validate-placement?' + params.toString())
+                .then(r => r.json())
+                .then(data => {
+                    let html = '';
+                    const posLabel = block + '-' + String(slot).padStart(2,'0') + '-' + String(row).padStart(2,'0') + '-' + tier;
+
+                    // Hard errors dari validate-placement
+                    if (data.errors && data.errors.length > 0) {
+                        data.errors.forEach(function(e) {
+                            html += '<div class="alert alert-danger py-2 mb-1"><strong>&#10060; </strong>' + e + '</div>';
+                        });
+                    } else {
+                        html += '<div class="alert alert-success py-2 mb-1">'
+                            + '<strong>&#10003; Slot Tersedia</strong> — Posisi <strong>' + posLabel + '</strong> siap digunakan.'
+                            + '</div>';
+                    }
+
+                    // Soft warnings (berat)
+                    if (data.warnings && data.warnings.length > 0) {
+                        data.warnings.forEach(function(w) {
+                            html += '<div class="alert alert-warning py-2 mb-1"><strong>&#9888; Peringatan: </strong>' + w + '</div>';
+                        });
+                    }
+
+                    slotIndicator.innerHTML = html;
+                    slotIndicator.style.display = 'block';
+                })
+                .catch(function() {
+                    // Fallback ke slot-status sederhana
+                    const p2 = new URLSearchParams({ block, slot, row, tier });
+                    fetch('/api/yard/slot-status?' + p2.toString())
+                        .then(r => r.json())
+                        .then(data => {
+                            if (!data.valid_params) { slotIndicator.style.display = 'none'; return; }
+                            let html = '';
+                            const posLabel = block + '-' + String(slot).padStart(2,'0') + '-' + String(row).padStart(2,'0') + '-' + tier;
+                            if (data.occupied) {
+                                html += '<div class="alert alert-danger py-2 mb-1"><strong>&#9888; Slot Sudah Terisi!</strong> Ditempati kontainer <strong>' + data.occupied_by + '</strong>.</div>';
+                            } else {
+                                html += '<div class="alert alert-success py-2 mb-1"><strong>&#10003; Slot Tersedia</strong> — Posisi <strong>' + posLabel + '</strong> siap digunakan.</div>';
+                            }
+                            if (parseInt(tier) > 1 && !data.below_occupied) {
+                                html += '<div class="alert alert-warning py-2 mb-1"><strong>&#9888; Peringatan Floating!</strong> ' + data.below_warning + '</div>';
+                            } else if (parseInt(tier) > 1 && data.below_occupied) {
+                                html += '<div class="alert alert-info py-2 mb-1" style="font-size:0.85rem;">Tier ' + (parseInt(tier)-1) + ' di bawah terisi oleh <strong>' + data.below_container + '</strong> — OK.</div>';
+                            }
+                            slotIndicator.innerHTML = html;
+                            slotIndicator.style.display = 'block';
+                        })
+                        .catch(() => { slotIndicator.style.display = 'none'; });
+                });
+        }, 400);
+    }
+
+    toBlock.addEventListener('change', checkSlotStatus);
+    toSlot.addEventListener('input', checkSlotStatus);
+    toRow.addEventListener('input', checkSlotStatus);
+    toTier.addEventListener('input', checkSlotStatus);
+
+    // --- Intercept form submit: cek weight warning sebelum POST ---
+    gateInForm.addEventListener('submit', function(e) {
+        // Jika force_weight sudah true (user sudah konfirmasi), langsung submit
+        if (forceWeightField.value === 'true') return;
+
+        const block = toBlock.value;
+        const slot = toSlot.value;
+        const row = toRow.value;
+        const tier = toTier.value;
+
+        if (!block || !slot || !row || !tier) return;
+
+        // Cek apakah ada weight warning
+        const params = new URLSearchParams({ block, slot, row, tier });
+        if (detectedContainerId) params.set('container_id', detectedContainerId);
+        else if (isoInput.value.length >= 11) params.set('iso_code', isoInput.value.trim());
+
+        e.preventDefault();
+
+        fetch('/api/yard/validate-placement?' + params.toString())
+            .then(r => r.json())
+            .then(data => {
+                if (data.has_weight_warning && data.warnings && data.warnings.length > 0) {
+                    // Tampilkan modal konfirmasi
+                    let bodyHtml = '<p>Ditemukan potensi masalah pada penumpukan kontainer:</p><ul>';
+                    data.warnings.forEach(function(w) {
+                        bodyHtml += '<li class="text-warning fw-semibold">' + w + '</li>';
+                    });
+                    bodyHtml += '</ul><p class="mb-0">Apakah Anda tetap ingin melanjutkan penumpukan ini?</p>';
+                    document.getElementById('weightWarningBody').innerHTML = bodyHtml;
+                    weightModal.show();
+                } else {
+                    // Tidak ada warning, submit langsung
+                    gateInForm.submit();
+                }
+            })
+            .catch(function() {
+                // Jika API gagal, tetap submit (jangan block user)
+                gateInForm.submit();
+            });
+    });
+
+    // Tombol konfirmasi di modal: set force_weight = true lalu submit
+    document.getElementById('btnConfirmForceWeight').addEventListener('click', function() {
+        forceWeightField.value = 'true';
+        weightModal.hide();
+        gateInForm.submit();
+    });
+
+    // Reset force_weight jika user batal (tutup modal)
+    document.getElementById('weightWarningModal').addEventListener('hidden.bs.modal', function() {
+        if (forceWeightField.value !== 'true') {
+            forceWeightField.value = 'false';
+        }
+    });
+
+    // Jalankan pengecekan otomatis jika form sudah terisi (saat kembali dari error)
+    if (toBlock.value && toSlot.value && toRow.value && toTier.value) {
+        checkSlotStatus();
+    }
+
+    // Re-trigger container info jika ISO sudah terisi (saat form error)
+    if (isoInput.value.length >= 4) {
+        isoInput.dispatchEvent(new Event('input'));
+    }
+
+    // Tampilkan modal otomatis jika server mengirim weight_warnings (jarang terjadi, sebagai fallback)
+    if (typeof window._serverWeightWarnings !== 'undefined' && window._serverWeightWarnings.length > 0) {
+        let bodyHtml = '<p>Server mendeteksi peringatan penumpukan berikut:</p><ul>';
+        window._serverWeightWarnings.forEach(function(w) {
+            bodyHtml += '<li class="text-warning fw-semibold">' + w + '</li>';
+        });
+        bodyHtml += '</ul><p class="mb-0">Apakah Anda tetap ingin melanjutkan penumpukan ini?</p>';
+        document.getElementById('weightWarningBody').innerHTML = bodyHtml;
+        weightModal.show();
+    }
+});
+</script>
+{% endblock %}

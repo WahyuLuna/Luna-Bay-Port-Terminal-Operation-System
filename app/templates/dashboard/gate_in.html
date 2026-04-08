@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}Dashboard Gate-In - Luna Bay Port TOS{% endblock %}
+{% block page_title %}Dashboard Gate-In{% endblock %}
+
+{% block extra_css %}
+<style>
+.chart-container { position: relative; height: 240px; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- KPI Mini -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="kpi-card success">
+            <div class="kpi-label"><img src="{{ url_for('static', filename='icons/truck-gate-in.svg') }}" class="app-icon" alt="Gate In"> Gate-In Hari Ini</div>
+            <div class="kpi-value">{{ kpi.gate_in_today }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="kpi-card">
+            <div class="kpi-label"><img src="{{ url_for('static', filename='icons/container.svg') }}" class="app-icon" alt="Container"> Kontainer Aktif</div>
+            <div class="kpi-value">{{ kpi.active_containers }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="kpi-card accent">
+            <div class="kpi-label"><img src="{{ url_for('static', filename='icons/chart.svg') }}" class="app-icon" alt="Yard"> Yard Occupancy</div>
+            <div class="kpi-value">{{ kpi.yard_occupancy }}%</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="kpi-card warning">
+            <div class="kpi-label"><img src="{{ url_for('static', filename='icons/clock.svg') }}" class="app-icon" alt="Dwell"> Avg Dwell (jam)</div>
+            <div class="kpi-value">{{ kpi.avg_dwell_hours }}</div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts -->
+<div class="row g-3 mb-4">
+    <div class="col-md-8">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><img src="{{ url_for('static', filename='icons/chart.svg') }}" class="app-icon" alt="Chart"> Volume Gate-In Harian (30 hari)</span>
+                <select id="select-gatein-days" class="form-select form-select-sm w-auto">
+                    <option value="7">7 hari</option>
+                    <option value="30" selected>30 hari</option>
+                    <option value="60">60 hari</option>
+                </select>
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    <canvas id="chart-gatein-daily"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-header"><img src="{{ url_for('static', filename='icons/container.svg') }}" class="app-icon" alt="Container"> Breakdown Tipe Kontainer</div>
+            <div class="card-body d-flex align-items-center justify-content-center">
+                <div style="position:relative;height:220px;width:220px;">
+                    <canvas id="chart-type-pie"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header"><img src="{{ url_for('static', filename='icons/chart.svg') }}" class="app-icon" alt="Trend"> Trend Gate-In 7 Hari</div>
+            <div class="card-body">
+                <div class="chart-container">
+                    <canvas id="chart-gatein-weekly"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tabel operasi terbaru -->
+<div class="card">
+    <div class="card-header"><img src="{{ url_for('static', filename='icons/truck-gate-in.svg') }}" class="app-icon" alt="Gate In"> Kontainer Masuk Terbaru</div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0" style="font-size:0.85rem;">
+                <thead>
+                    <tr>
+                        <th>Waktu</th>
+                        <th>ISO Code</th>
+                        <th>Posisi Tujuan</th>
+                        <th>Operator</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for op in recent_ops %}
+                <tr>
+                    <td>{{ op.created_at.strftime('%d/%m %H:%M') }}</td>
+                    <td>
+                        {% if op.container %}
+                        <a href="{{ url_for('container.detail', id=op.container_id) }}">
+                            <strong>{{ op.container.iso_code }}</strong>
+                        </a>
+                        {% else %}
+                        #{{ op.container_id }}
+                        {% endif %}
+                    </td>
+                    <td>{{ op.to_coordinate }}</td>
+                    <td>{{ op.operator.full_name if op.operator else '-' }}</td>
+                    <td>
+                        {% set sc = {'PENDING':'bg-secondary','IN_PROGRESS':'bg-warning text-dark','COMPLETED':'bg-success','CANCELLED':'bg-danger'} %}
+                        <span class="badge {{ sc.get(op.status,'bg-secondary') }}">{{ op.status }}</span>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="text-center text-muted py-3">Belum ada operasi gate-in.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Data JSON -->
+<script id="data-gatein-daily" type="application/json">{{ gate_in_stats | tojson }}</script>
+<script id="data-gatein-weekly" type="application/json">{{ weekly | tojson }}</script>
+<script id="data-type-breakdown" type="application/json">{{ type_breakdown | tojson }}</script>
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const dailyData  = JSON.parse(document.getElementById('data-gatein-daily').textContent);
+    const weeklyData = JSON.parse(document.getElementById('data-gatein-weekly').textContent);
+    const typeData   = JSON.parse(document.getElementById('data-type-breakdown').textContent);
+
+    initBarChart2('chart-gatein-daily', dailyData, 'date', 'count', 'Gate-In', '#38a169');
+    initBarChart2('chart-gatein-weekly', weeklyData, 'date', 'count', 'Gate-In 7 Hari', '#2b6cb0');
+    initDoughnutChart('chart-type-pie', typeData);
+
+    document.getElementById('select-gatein-days').addEventListener('change', function() {
+        refreshChart('chart-gatein-daily', 'gate_in', this.value, 'date', 'count', '#38a169', initBarChart2);
+    });
+});
+</script>
+{% endblock %}

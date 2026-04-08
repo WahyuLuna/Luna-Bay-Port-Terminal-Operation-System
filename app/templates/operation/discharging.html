@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+{% block title %}Discharging - Luna Bay Port TOS{% endblock %}
+{% block page_title %}Operasi Discharging{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+    <!-- Form Discharging -->
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-header">
+                <img src="{{ url_for('static', filename='icons/doc-discharging.svg') }}" class="app-icon" alt="Discharging">
+                Bongkar Kontainer dari Kapal
+            </div>
+            <div class="card-body">
+                <form method="POST" id="dischargingForm">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <!-- Pilih Vessel -->
+                    <div class="mb-3">
+                        <label for="vessel_id" class="form-label fw-semibold">Kapal Asal <span class="text-danger">*</span></label>
+                        <select class="form-select" name="vessel_id" id="vesselSelect" required>
+                            <option value="">-- Pilih Kapal --</option>
+                            {% for v in vessels %}
+                            <option value="{{ v.id }}">
+                                {{ v.vessel_name }} (V.{{ v.voyage_number }}) - {{ v.status }}
+                                {% if v.berth_number %} | Berth {{ v.berth_number }}{% endif %}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <!-- Data Kontainer Baru dari Kapal -->
+                    <div class="card bg-light mb-3">
+                        <div class="card-body py-3">
+                            <h6 class="card-title mb-3">Data Kontainer</h6>
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold">ISO Code <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control" name="iso_code" id="iso_code"
+                                           placeholder="MSCU1234567" maxlength="11" required>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">Tipe</label>
+                                    <select class="form-select" name="container_type">
+                                        <option value="DRY">Dry</option>
+                                        <option value="REEFER">Reefer</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">Ukuran</label>
+                                    <select class="form-select" name="size">
+                                        <option value="20FT">20ft</option>
+                                        <option value="40FT">40ft</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="row mb-2">
+                                <div class="col-md-4">
+                                    <label class="form-label">Berat (kg)</label>
+                                    <input type="number" class="form-control" name="weight_kg" value="0" min="0" step="0.01">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label">Shipper</label>
+                                    <input type="text" class="form-control" name="shipper" placeholder="Pengirim">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label">Consignee</label>
+                                    <input type="text" class="form-control" name="consignee" placeholder="Penerima">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr>
+
+                    <!-- Target Posisi Yard -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Posisi Yard Tujuan <span class="text-danger">*</span></label>
+                        <div class="row g-2">
+                            <div class="col-md-3">
+                                <label class="form-label small text-muted">Block</label>
+                                <select class="form-select" name="to_block" required>
+                                    <option value="">Pilih Block</option>
+                                    {% for b in blocks %}
+                                    <option value="{{ b.block_code }}" data-type="{{ b.block_type }}">
+                                        {{ b.block_code }} ({{ b.block_type }})
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small text-muted">Slot (1-14)</label>
+                                <input type="number" class="form-control" name="to_slot" min="1" max="14" required>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small text-muted">Row (1-6)</label>
+                                <input type="number" class="form-control" name="to_row" min="1" max="6" required>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small text-muted">Tier (1-3)</label>
+                                <input type="number" class="form-control" name="to_tier" min="1" max="3" required>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Notes -->
+                    <div class="mb-3">
+                        <label class="form-label">Catatan</label>
+                        <textarea class="form-control" name="notes" rows="2" placeholder="Catatan operasi (opsional)"></textarea>
+                    </div>
+
+                    <button type="submit" class="btn btn-purple w-100 fw-semibold" style="background-color:#805ad5;color:#fff;">
+                        <img src="{{ url_for('static', filename='icons/doc-discharging.svg') }}" class="app-icon" alt="Discharge">
+                        Proses Discharging
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sidebar Info -->
+    <div class="col-lg-5">
+        <!-- Progress per Vessel -->
+        <div class="card mb-3">
+            <div class="card-header">
+                <img src="{{ url_for('static', filename='icons/ship.svg') }}" class="app-icon" alt="Vessel">
+                Progress Discharging
+            </div>
+            <div class="card-body">
+                {% for v in vessels %}
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between mb-1">
+                        <small class="fw-semibold">{{ v.vessel_name }} (V.{{ v.voyage_number }})</small>
+                        <small class="text-muted">{{ v.containers_discharged }}/{{ v.containers_to_discharge }}</small>
+                    </div>
+                    {% set pct = (v.containers_discharged / v.containers_to_discharge * 100) if v.containers_to_discharge > 0 else 0 %}
+                    <div class="progress" style="height: 8px;">
+                        <div class="progress-bar" style="width: {{ pct }}%; background-color:#805ad5;"></div>
+                    </div>
+                </div>
+                {% else %}
+                <p class="text-muted mb-0">Tidak ada kapal aktif.</p>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Recent Discharging -->
+        <div class="card">
+            <div class="card-header">
+                <img src="{{ url_for('static', filename='icons/clock.svg') }}" class="app-icon" alt="Recent">
+                Discharging Terbaru
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>ISO Code</th>
+                                <th>Kapal</th>
+                                <th>Posisi</th>
+                                <th>Waktu</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for op in recent_ops %}
+                            <tr>
+                                <td><strong>{{ op.container.iso_code }}</strong></td>
+                                <td>{{ op.vessel.vessel_name if op.vessel else '-' }}</td>
+                                <td><code>{{ op.to_coordinate }}</code></td>
+                                <td>{{ op.completed_at.strftime('%H:%M') if op.completed_at else op.created_at.strftime('%H:%M') }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="4" class="text-center text-muted py-3">Belum ada discharging terbaru.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const isoInput = document.getElementById('iso_code');
+    if (isoInput) {
+        isoInput.addEventListener('input', function() {
+            this.value = this.value.toUpperCase();
+        });
+    }
+});
+</script>
+{% endblock %}

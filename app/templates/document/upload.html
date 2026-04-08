@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}Upload Dokumen — Luna Bay TOS{% endblock %}
+{% block page_title %}Upload Dokumen{% endblock %}
+
+{% block extra_css %}
+<style>
+.drop-zone {
+    border: 2px dashed #6c757d;
+    border-radius: 8px;
+    padding: 40px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    background: #f8f9fa;
+}
+.drop-zone.dragover {
+    border-color: #0d6efd;
+    background: #e8f0fe;
+}
+.drop-zone .drop-icon { font-size: 2.5rem; }
+#file-name { font-weight: 600; color: #0d6efd; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0"><img src="{{ url_for('static', filename='icons/doc.svg') }}" class="app-icon" alt="Document"> Upload Dokumen Kontainer</h6>
+            </div>
+            <div class="card-body">
+                <form method="POST" enctype="multipart/form-data" id="uploadForm">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <!-- Container selector -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Nomor ISO Kontainer <span class="text-danger">*</span></label>
+                        {% if container_id %}
+                            <input type="hidden" name="container_id" value="{{ container_id }}">
+                            {% set c = containers[0] if containers else None %}
+                            <div class="alert alert-info py-2 mb-0">
+                                Kontainer ID: <strong>{{ container_id }}</strong>
+                                <a href="{{ url_for('document.upload') }}"
+                                   class="ms-2 small">Ganti</a>
+                            </div>
+                        {% else %}
+                            <input type="text" name="container_iso_search" id="isoSearch"
+                                   class="form-control" placeholder="Ketik ISO code..."
+                                   autocomplete="off">
+                            <input type="hidden" name="container_id" id="containerIdInput">
+                            <div id="isoSuggestions" class="list-group mt-1 position-absolute"
+                                 style="z-index:1000; width:100%; max-height:200px; overflow-y:auto;"></div>
+                            <small class="text-muted">Cari kontainer dengan ISO code</small>
+                        {% endif %}
+                    </div>
+
+                    <!-- Doc type -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Tipe Dokumen <span class="text-danger">*</span></label>
+                        <select name="doc_type" class="form-select" required>
+                            <option value="">-- Pilih Tipe --</option>
+                            {% for dt in doc_types %}
+                            <option value="{{ dt }}">{{ dt }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <!-- Drag & Drop area -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">File <span class="text-danger">*</span></label>
+                        <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+                            <div class="drop-icon"><img src="{{ url_for('static', filename='icons/doc.svg') }}" class="app-icon" alt="Upload" style="width:2.5rem;height:2.5rem;filter:none;"></div>
+                            <p class="mb-1">Drag & drop file di sini atau <strong>klik untuk pilih</strong></p>
+                            <small class="text-muted">PDF, JPG, PNG — Maks 10MB</small>
+                            <p id="file-name" class="mt-2 mb-0"></p>
+                        </div>
+                        <input type="file" name="file" id="fileInput" class="d-none"
+                               accept=".pdf,.jpg,.jpeg,.png" required>
+                    </div>
+
+                    <!-- Description -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Keterangan</label>
+                        <textarea name="description" class="form-control" rows="2"
+                                  placeholder="Keterangan opsional..."></textarea>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            &#11014; Upload
+                        </button>
+                        <a href="{{ url_for('document.list') }}" class="btn btn-outline-secondary">Batal</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Drag & Drop
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+const fileName = document.getElementById('file-name');
+
+['dragenter', 'dragover'].forEach(e => {
+    dropZone.addEventListener(e, ev => { ev.preventDefault(); dropZone.classList.add('dragover'); });
+});
+['dragleave', 'drop'].forEach(e => {
+    dropZone.addEventListener(e, ev => { ev.preventDefault(); dropZone.classList.remove('dragover'); });
+});
+dropZone.addEventListener('drop', ev => {
+    const file = ev.dataTransfer.files[0];
+    if (file) {
+        fileInput.files = ev.dataTransfer.files;
+        fileName.textContent = file.name;
+    }
+});
+fileInput.addEventListener('change', () => {
+    fileName.textContent = fileInput.files[0]?.name || '';
+});
+
+// AJAX container search
+const isoSearch = document.getElementById('isoSearch');
+const suggestions = document.getElementById('isoSuggestions');
+const containerIdInput = document.getElementById('containerIdInput');
+
+if (isoSearch) {
+    let timer;
+    isoSearch.addEventListener('input', function() {
+        clearTimeout(timer);
+        const q = this.value.trim();
+        if (q.length < 2) { suggestions.innerHTML = ''; return; }
+        timer = setTimeout(() => {
+            fetch(`/api/containers/search?q=${encodeURIComponent(q)}`)
+                .then(r => r.json())
+                .then(data => {
+                    suggestions.innerHTML = '';
+                    data.forEach(c => {
+                        const item = document.createElement('button');
+                        item.type = 'button';
+                        item.className = 'list-group-item list-group-item-action';
+                        item.textContent = `${c.iso_code} — ${c.status}`;
+                        item.addEventListener('click', () => {
+                            isoSearch.value = c.iso_code;
+                            containerIdInput.value = c.id;
+                            suggestions.innerHTML = '';
+                        });
+                        suggestions.appendChild(item);
+                    });
+                });
+        }, 300);
+    });
+}
+</script>
+{% endblock %}

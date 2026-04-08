@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}Yard Move - Luna Bay Port TOS{% endblock %}
+{% block page_title %}Operasi Yard Move{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+    <!-- Form Yard Move -->
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-header">
+                <img src="{{ url_for('static', filename='icons/container.svg') }}" class="app-icon" alt="Yard Move">
+                Re-Marshalling / Pindah Posisi Kontainer
+            </div>
+            <div class="card-body">
+                <form method="POST" id="yardMoveForm">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <!-- Pilih Kontainer -->
+                    <div class="mb-3">
+                        <label for="container_id" class="form-label fw-semibold">Pilih Kontainer <span class="text-danger">*</span></label>
+                        <select class="form-select" name="container_id" id="containerSelect" required>
+                            <option value="">-- Pilih kontainer untuk dipindah --</option>
+                            {% for c in containers %}
+                            <option value="{{ c.id }}" data-iso="{{ c.iso_code }}" data-pos="{{ c.coordinate }}" data-weight="{{ c.weight_kg }}" data-type="{{ c.container_type }}" data-size="{{ c.size }}" data-block="{{ c.current_block }}" data-slot="{{ c.current_slot }}" data-row="{{ c.current_row }}" data-tier="{{ c.current_tier }}">
+                                {{ c.iso_code }} | {{ c.container_type }} {{ c.size }} | {{ c.coordinate }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <!-- Current Position Info -->
+                    <div id="currentPosInfo" class="card bg-light mb-3" style="display:none;">
+                        <div class="card-body py-2">
+                            <small class="text-muted d-block mb-1">Posisi Saat Ini</small>
+                            <div class="row text-center">
+                                <div class="col"><small class="text-muted">ISO</small><br><strong id="curIso">-</strong></div>
+                                <div class="col"><small class="text-muted">Block</small><br><strong id="curBlock">-</strong></div>
+                                <div class="col"><small class="text-muted">Slot</small><br><strong id="curSlot">-</strong></div>
+                                <div class="col"><small class="text-muted">Row</small><br><strong id="curRow">-</strong></div>
+                                <div class="col"><small class="text-muted">Tier</small><br><strong id="curTier">-</strong></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr>
+
+                    <!-- Arrow indicator -->
+                    <div class="text-center my-2">
+                        <span style="font-size:1.5rem;color:#805ad5;">&#11015;&#65039; Pindah ke &#11015;&#65039;</span>
+                    </div>
+
+                    <!-- Target Posisi Baru -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Posisi Yard Tujuan <span class="text-danger">*</span></label>
+                        <div class="row g-2">
+                            <div class="col-md-3">
+                                <label class="form-label small text-muted">Block</label>
+                                <select class="form-select" name="to_block" required>
+                                    <option value="">Pilih Block</option>
+                                    {% for b in blocks %}
+                                    <option value="{{ b.block_code }}" data-type="{{ b.block_type }}">
+                                        {{ b.block_code }} ({{ b.block_type }})
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small text-muted">Slot (1-14)</label>
+                                <input type="number" class="form-control" name="to_slot" min="1" max="14" required>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small text-muted">Row (1-6)</label>
+                                <input type="number" class="form-control" name="to_row" min="1" max="6" required>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small text-muted">Tier (1-3)</label>
+                                <input type="number" class="form-control" name="to_tier" min="1" max="3" required>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Notes -->
+                    <div class="mb-3">
+                        <label class="form-label">Catatan</label>
+                        <textarea class="form-control" name="notes" rows="2" placeholder="Alasan pemindahan (opsional)"></textarea>
+                    </div>
+
+                    <button type="submit" class="btn btn-dark w-100 fw-semibold">
+                        <img src="{{ url_for('static', filename='icons/container.svg') }}" class="app-icon" alt="Move">
+                        Proses Yard Move
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sidebar -->
+    <div class="col-lg-5">
+        <!-- Recent Yard Moves -->
+        <div class="card">
+            <div class="card-header">
+                <img src="{{ url_for('static', filename='icons/clock.svg') }}" class="app-icon" alt="Recent">
+                Yard Move Terbaru
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>ISO Code</th>
+                                <th>Dari</th>
+                                <th>Ke</th>
+                                <th>Waktu</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for op in recent_ops %}
+                            <tr>
+                                <td><strong>{{ op.container.iso_code }}</strong></td>
+                                <td><code>{{ op.from_coordinate }}</code></td>
+                                <td><code>{{ op.to_coordinate }}</code></td>
+                                <td>{{ op.completed_at.strftime('%H:%M') if op.completed_at else op.created_at.strftime('%H:%M') }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="4" class="text-center text-muted py-3">Belum ada yard move terbaru.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const select = document.getElementById('containerSelect');
+    const info = document.getElementById('currentPosInfo');
+
+    select.addEventListener('change', function() {
+        const opt = this.options[this.selectedIndex];
+        if (this.value) {
+            document.getElementById('curIso').textContent = opt.dataset.iso;
+            document.getElementById('curBlock').textContent = opt.dataset.block;
+            document.getElementById('curSlot').textContent = opt.dataset.slot;
+            document.getElementById('curRow').textContent = opt.dataset.row;
+            document.getElementById('curTier').textContent = opt.dataset.tier;
+            info.style.display = 'block';
+        } else {
+            info.style.display = 'none';
+        }
+    });
+});
+</script>
+{% endblock %}

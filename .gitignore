@@ -1,0 +1,52 @@
+# Environment & secrets
+.env
+.env.*
+.claude/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual environments
+venv/
+env/
+.venv/
+
+# Flask / local runtime
+instance/
+*.sqlite3
+
+# Uploads & generated files
+app/static/uploads/
+data/*.csv
+reports/
+
+# ML models
+ml_models/*.pkl
+ml_models/*.joblib
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Migration auto-generated 
+migrations/versions/
+
+# Random
+random/
+
+# Live Simulator
+simulation/logs/
+simulation/__pycache__/
+simulation/workers/__pycache__/

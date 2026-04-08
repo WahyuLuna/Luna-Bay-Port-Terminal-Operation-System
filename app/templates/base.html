@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>{% block title %}Luna Bay Port TOS{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/main.css') }}" rel="stylesheet">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <!-- Sidebar Overlay (mobile) -->
+    <div id="sidebarOverlay" class="sidebar-overlay"></div>
+
+    <!-- Sidebar -->
+    <nav id="sidebar" class="sidebar">
+        <div class="sidebar-brand">
+            <h4><img src="{{ url_for('static', filename='icons/port-anchor.svg') }}" class="app-icon" alt="Port"> LUNA BAY</h4>
+            <small>Terminal Operating System</small>
+        </div>
+
+        <div class="sidebar-nav">
+            <!-- Dashboard -->
+            <div class="nav-section">Menu Utama</div>
+            <a href="{{ url_for('dashboard.main') }}" class="nav-link {% if request.endpoint == 'dashboard.main' %}active{% endif %}">
+                <img src="{{ url_for('static', filename='icons/chart.svg') }}" class="app-icon" alt="Dashboard"> Dashboard
+            </a>
+
+            {% if current_user.role in ['SA', 'DE', 'DA', 'DR'] %}
+            <!-- Containers -->
+            <div class="nav-section">Kontainer</div>
+            <a href="{{ url_for('container.list') }}" class="nav-link {% if request.endpoint and 'container' in request.endpoint %}active{% endif %}">
+                <img src="{{ url_for('static', filename='icons/container.svg') }}" class="app-icon" alt="Container"> Data Kontainer
+            </a>
+            {% endif %}
+
+            {% if current_user.role in ['SA', 'DE'] %}
+            <!-- Operations -->
+            <div class="nav-section">Operasi</div>
+            <a href="{{ url_for('operation.gate_in') }}" class="nav-link {% if request.endpoint == 'operation.gate_in' %}active{% endif %}">
+                <img src="{{ url_for('static', filename='icons/truck-gate-in.svg') }}" class="app-icon" alt="Gate In"> Gate In
+            </a>
+            <a href="{{ url_for('operation.gate_out') }}" class="nav-link {% if request.endpoint == 'operation.gate_out' %}active{% endif %}">
+                <img src="{{ url_for('static', filename='icons/truck-gate-out.svg') }}" class="app-icon" alt="Gate Out"> Gate Out
+            </a>
+            <a href="{{ url_for('operation.loading') }}" class="nav-link {% if request.endpoint == 'operation.loading' %}active{% endif %}">
+                <img src="{{ url_for('static', filename='icons/crane-svgrepo-com.svg') }}" class="app-icon" alt="Loading"> Loading
+            </a>
+            <a href="{{ url_for('operation.discharging') }}" class="nav-link {% if request.endpoint == 'operation.discharging' %}active{% endif %}">
+                <img src="{{ url_for('static', filename='icons/doc-discharging.svg') }}" class="app-icon" alt="Discharging"> Discharging
+            </a>
+            {% endif %}
+
+            {% if current_user.role in ['SA', 'DE', 'DA', 'DR'] %}
+            <!-- Yard -->
+            <div class="nav-section">Yard</div>
+            <a href="{{ url_for('yard.overview') }}" class="nav-link {% if request.endpoint and 'yard' in request.endpoint %}active{% endif %}">
+                <img src="{{ url_for('static', filename='icons/container.svg') }}" class="app-icon" alt="Yard"> Yard Overview
+            </a>
+            {% endif %}
+
+            {% if current_user.role == 'OP' %}
+            <!-- Operator -->
+            <div class="nav-section">Operator</div>
+            <a href="{{ url_for('operator.work_orders') }}" class="nav-link {% if request.endpoint and 'operator' in request.endpoint %}active{% endif %}">
+                <img src="{{ url_for('static', filename='icons/crane-svgrepo-com.svg') }}" class="app-icon" alt="Work Order"> Work Orders
+            </a>
+            {% endif %}
+
+            {% if current_user.role in ['SA', 'DE', 'DA', 'DR'] %}
+            <!-- Vessel & Docs -->
+            <div class="nav-section">Kapal & Dokumen</div>
+            <a href="{{ url_for('vessel.schedule') }}"
+               class="nav-link {% if request.endpoint and 'vessel' in request.endpoint %}active{% endif %}">
+                <img src="{{ url_for('static', filename='icons/ship.svg') }}" class="app-icon" alt="Vessel"> Jadwal Kapal
+            </a>
+            <a href="{{ url_for('document.list') }}"
+               class="nav-link {% if request.endpoint and 'document' in request.endpoint %}active{% endif %}">
+                <img src="{{ url_for('static', filename='icons/doc.svg') }}" class="app-icon" alt="Document"> Dokumen
+            </a>
+            {% endif %}
+
+            {% if current_user.role in ['SA', 'DA', 'DR'] %}
+            <!-- Reports & ML -->
+            <div class="nav-section">Analitik</div>
+            <a href="{{ url_for('dashboard.gate_in') }}"
+               class="nav-link {% if request.endpoint == 'dashboard.gate_in' %}active{% endif %}">
+                <img src="{{ url_for('static', filename='icons/truck-gate-in.svg') }}" class="app-icon" alt="GateIn"> Dash Gate-In
+            </a>
+            <a href="{{ url_for('dashboard.loading') }}"
+               class="nav-link {% if request.endpoint == 'dashboard.loading' %}active{% endif %}">
+                <img src="{{ url_for('static', filename='icons/crane-svgrepo-com.svg') }}" class="app-icon" alt="Loading"> Dash Loading
+            </a>
+            <a href="{{ url_for('dashboard.discharging') }}"
+               class="nav-link {% if request.endpoint == 'dashboard.discharging' %}active{% endif %}">
+                <img src="{{ url_for('static', filename='icons/doc-discharging.svg') }}" class="app-icon" alt="Discharging"> Dash Discharging
+            </a>
+            <a href="{{ url_for('report.generator') }}"
+               class="nav-link {% if request.endpoint and 'report' in request.endpoint %}active{% endif %}">
+                <img src="{{ url_for('static', filename='icons/doc.svg') }}" class="app-icon" alt="Report"> Laporan
+            </a>
+            <a href="{{ url_for('ml.predict_page') }}"
+               class="nav-link {% if request.endpoint and 'ml' in request.endpoint %}active{% endif %}">
+                <img src="{{ url_for('static', filename='icons/robot.svg') }}" class="app-icon" alt="ML"> Prediksi ML
+            </a>
+            {% endif %}
+
+            {% if current_user.role == 'SA' %}
+            <!-- Admin -->
+            <div class="nav-section">Administrasi</div>
+            <a href="{{ url_for('admin.user_list') }}"
+               class="nav-link {% if request.endpoint and 'admin.user' in request.endpoint %}active{% endif %}">
+                <img src="{{ url_for('static', filename='icons/person.svg') }}" class="app-icon" alt="Users"> Manajemen User
+            </a>
+            <a href="{{ url_for('admin.audit_log') }}"
+               class="nav-link {% if request.endpoint and 'admin' in request.endpoint %}active{% endif %}">
+                <img src="{{ url_for('static', filename='icons/setting.svg') }}" class="app-icon" alt="Audit"> Audit Log
+            </a>
+            {% endif %}
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <!-- Top Navbar -->
+        <div class="top-navbar">
+            <div class="d-flex align-items-center gap-3">
+                <button id="sidebarToggle" class="sidebar-toggle">&#9776;</button>
+                <h5 class="page-title">{% block page_title %}Dashboard{% endblock %}</h5>
+            </div>
+            <div class="user-info">
+                <span class="badge-role badge rounded-pill
+                    {% if current_user.role == 'SA' %}bg-danger
+                    {% elif current_user.role == 'DA' %}bg-info
+                    {% elif current_user.role == 'OP' %}bg-warning text-dark
+                    {% elif current_user.role == 'DR' %}bg-primary
+                    {% else %}bg-secondary{% endif %}">
+                    {{ current_user.role_name }}
+                </span>
+                <span class="text-dark fw-semibold">{{ current_user.full_name }}</span>
+                <a href="{{ url_for('auth.logout') }}" class="btn btn-outline-secondary btn-sm">Logout</a>
+            </div>
+        </div>
+
+        <!-- Flash Messages -->
+        <div class="content-area">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                    <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            {% block content %}{% endblock %}
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+{% block title %}{{ vessel.vessel_name }} - Luna Bay Port TOS{% endblock %}
+{% block page_title %}Detail Kapal{% endblock %}
+
+{% block extra_css %}
+<style>
+.info-label { font-size: 0.78rem; color: #718096; text-transform: uppercase; letter-spacing: .5px; }
+.info-value { font-size: 0.95rem; font-weight: 600; color: #2d3748; }
+.status-badge-lg { font-size: 0.85rem; padding: 0.4rem 1rem; border-radius: 999px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <a href="{{ url_for('vessel.schedule') }}" class="btn btn-outline-secondary btn-sm">
+        &#8592; Kembali ke Jadwal
+    </a>
+    {% if current_user.role in ['SA', 'DE', 'DA'] %}
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('vessel.edit_vessel', vessel_id=vessel.id) }}" class="btn btn-outline-primary btn-sm">Edit</a>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Header Card -->
+<div class="card mb-3">
+    <div class="card-body">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <h4 class="mb-1">
+                    <img src="{{ url_for('static', filename='icons/ship.svg') }}" class="app-icon" alt="Vessel">
+                    {{ vessel.vessel_name }}
+                </h4>
+                <p class="text-muted mb-1">Voyage: <strong>{{ vessel.voyage_number }}</strong>
+                    {% if vessel.imo_number %} &nbsp;|&nbsp; IMO: {{ vessel.imo_number }}{% endif %}
+                    {% if vessel.vessel_type %} &nbsp;|&nbsp; {{ vessel.vessel_type }}{% endif %}
+                </p>
+                {% if vessel.berth_number %}
+                <p class="text-muted mb-0">Dermaga: <strong>{{ vessel.berth_number }}</strong></p>
+                {% endif %}
+            </div>
+            <div class="col-md-4 text-md-end mt-2 mt-md-0">
+                {% set status_colors = {
+                    'SCHEDULED': 'bg-secondary',
+                    'ARRIVED': 'bg-info text-dark',
+                    'BERTHING': 'bg-primary',
+                    'LOADING': 'bg-warning text-dark',
+                    'DISCHARGING': 'bg-success',
+                    'DEPARTED': 'bg-dark',
+                    'CANCELLED': 'bg-danger'
+                } %}
+                <span class="badge status-badge-lg {{ status_colors.get(vessel.status, 'bg-secondary') }}">
+                    {{ vessel.status }}
+                </span>
+                {% if current_user.role in ['SA', 'DE', 'DA'] %}
+                <div class="mt-2">
+                    <form method="POST" action="{{ url_for('vessel.update_status', vessel_id=vessel.id) }}"
+                          class="d-inline-flex align-items-center gap-2">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <select name="status" class="form-select form-select-sm w-auto">
+                            {% for s in ['SCHEDULED','ARRIVED','BERTHING','LOADING','DISCHARGING','DEPARTED','CANCELLED'] %}
+                            <option value="{{ s }}" {% if s == vessel.status %}selected{% endif %}>{{ s }}</option>
+                            {% endfor %}
+                        </select>
+                        <button type="submit" class="btn btn-primary btn-sm">Update</button>
+                    </form>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Info Grid -->
+<div class="row g-3 mb-4">
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-header"><img src="{{ url_for('static', filename='icons/clock.svg') }}" class="app-icon" alt="Schedule"> Jadwal</div>
+            <div class="card-body">
+                <div class="row g-2">
+                    <div class="col-6">
+                        <div class="info-label">ETA</div>
+                        <div class="info-value">{{ vessel.eta.strftime('%d/%m/%Y %H:%M') }}</div>
+                    </div>
+                    <div class="col-6">
+                        <div class="info-label">ETD</div>
+                        <div class="info-value">{{ vessel.etd.strftime('%d/%m/%Y %H:%M') if vessel.etd else '-' }}</div>
+                    </div>
+                    <div class="col-6 mt-2">
+                        <div class="info-label">ATA (Actual)</div>
+                        <div class="info-value">{{ vessel.ata.strftime('%d/%m/%Y %H:%M') if vessel.ata else '-' }}</div>
+                    </div>
+                    <div class="col-6 mt-2">
+                        <div class="info-label">ATD (Actual)</div>
+                        <div class="info-value">{{ vessel.atd.strftime('%d/%m/%Y %H:%M') if vessel.atd else '-' }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-header"><img src="{{ url_for('static', filename='icons/container.svg') }}" class="app-icon" alt="Container"> Kontainer</div>
+            <div class="card-body">
+                <div class="row g-2">
+                    <div class="col-6">
+                        <div class="info-label">Kapasitas</div>
+                        <div class="info-value">{{ vessel.capacity_teu or '-' }} TEU</div>
+                    </div>
+                    <div class="col-6">
+                        <div class="info-label">Tipe</div>
+                        <div class="info-value">{{ vessel.vessel_type or '-' }}</div>
+                    </div>
+                    <div class="col-12 mt-2">
+                        <div class="info-label">Progress Loading</div>
+                        {% if vessel.containers_to_load %}
+                        {% set pct_l = ((vessel.containers_loaded or 0) / vessel.containers_to_load * 100)|round(1) %}
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="progress flex-grow-1" style="height:16px;">
+                                <div class="progress-bar bg-warning" style="width:{{ pct_l }}%"></div>
+                            </div>
+                            <small>{{ vessel.containers_loaded or 0 }}/{{ vessel.containers_to_load }} ({{ pct_l }}%)</small>
+                        </div>
+                        {% else %}<span class="text-muted">-</span>{% endif %}
+                    </div>
+                    <div class="col-12 mt-1">
+                        <div class="info-label">Progress Discharging</div>
+                        {% if vessel.containers_to_discharge %}
+                        {% set pct_d = ((vessel.containers_discharged or 0) / vessel.containers_to_discharge * 100)|round(1) %}
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="progress flex-grow-1" style="height:16px;">
+                                <div class="progress-bar bg-success" style="width:{{ pct_d }}%"></div>
+                            </div>
+                            <small>{{ vessel.containers_discharged or 0 }}/{{ vessel.containers_to_discharge }} ({{ pct_d }}%)</small>
+                        </div>
+                        {% else %}<span class="text-muted">-</span>{% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if vessel.notes %}
+<div class="card mb-4">
+    <div class="card-header"><img src="{{ url_for('static', filename='icons/doc.svg') }}" class="app-icon" alt="Notes"> Catatan</div>
+    <div class="card-body"><p class="mb-0">{{ vessel.notes }}</p></div>
+</div>
+{% endif %}
+
+<!-- Linked Containers -->
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><img src="{{ url_for('static', filename='icons/container.svg') }}" class="app-icon" alt="Container"> Kontainer Terhubung</span>
+        <span class="badge bg-primary">{{ linked_containers | length }}</span>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0" style="font-size:0.85rem;">
+                <thead>
+                    <tr>
+                        <th>ISO Code</th>
+                        <th>Tipe</th>
+                        <th>Ukuran</th>
+                        <th>Berat (kg)</th>
+                        <th>Status</th>
+                        <th>Posisi Yard</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for c in linked_containers %}
+                {% set badge_map = {'GI':'badge-gi','IY':'badge-iy','LD':'badge-ld','DC':'badge-dc','YM':'badge-ym','GO':'badge-go'} %}
+                <tr>
+                    <td><a href="{{ url_for('container.detail', id=c.id) }}"><strong>{{ c.iso_code }}</strong></a></td>
+                    <td>{{ c.container_type }}</td>
+                    <td>{{ c.size }}</td>
+                    <td>{{ "{:,.0f}".format(c.weight_kg) }}</td>
+                    <td><span class="badge {{ badge_map.get(c.status, 'bg-secondary') }}">{{ c.status_label }}</span></td>
+                    <td>{{ c.coordinate }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="text-center text-muted py-3">Tidak ada kontainer terhubung.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if container else 'Tambah' }} Kontainer - Luna Bay Port TOS{% endblock %}
+{% block page_title %}{{ 'Edit' if container else 'Tambah' }} Kontainer{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>
+                    <img src="{{ url_for('static', filename='icons/container.svg') }}" class="app-icon" alt="Container">
+                    {{ 'Edit Kontainer: ' + container.iso_code if container else 'Registrasi Kontainer Baru' }}
+                </span>
+                <a href="{{ url_for('container.list') }}" class="btn btn-outline-secondary btn-sm">
+                    Kembali
+                </a>
+            </div>
+            <div class="card-body">
+                <form method="POST" id="containerForm" novalidate>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <!-- ISO Code -->
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label for="iso_code" class="form-label fw-semibold">ISO Code <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="iso_code" name="iso_code"
+                                   value="{{ container.iso_code if container else '' }}"
+                                   placeholder="MSCU1234567" maxlength="11"
+                                   pattern="[A-Z]{4}[0-9]{7}" required
+                                   {% if container %}readonly{% endif %}>
+                            <div class="form-text">Format: 4 huruf + 7 digit (contoh: MSCU1234567)</div>
+                            <div class="invalid-feedback">ISO Code harus 4 huruf kapital + 7 digit.</div>
+                        </div>
+                        <div class="col-md-3">
+                            <label for="container_type" class="form-label fw-semibold">Tipe <span class="text-danger">*</span></label>
+                            <select class="form-select" id="container_type" name="container_type" required>
+                                <option value="DRY" {{ 'selected' if container and container.container_type == 'DRY' }}>Dry</option>
+                                <option value="REEFER" {{ 'selected' if container and container.container_type == 'REEFER' }}>Reefer</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label for="size" class="form-label fw-semibold">Ukuran <span class="text-danger">*</span></label>
+                            <select class="form-select" id="size" name="size" required>
+                                <option value="20FT" {{ 'selected' if container and container.size == '20FT' }}>20ft (1 TEU)</option>
+                                <option value="40FT" {{ 'selected' if container and container.size == '40FT' }}>40ft (2 TEU)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Weight & Seal -->
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label for="weight_kg" class="form-label fw-semibold">Berat (kg) <span class="text-danger">*</span></label>
+                            <input type="number" class="form-control" id="weight_kg" name="weight_kg"
+                                   value="{{ container.weight_kg if container else '' }}"
+                                   min="0" max="50000" step="0.01" required placeholder="0.00">
+                            <div class="invalid-feedback">Berat harus antara 0 - 50.000 kg.</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="seal_number" class="form-label fw-semibold">Nomor Seal</label>
+                            <input type="text" class="form-control" id="seal_number" name="seal_number"
+                                   value="{{ container.seal_number if container else '' }}"
+                                   placeholder="Opsional" maxlength="50">
+                        </div>
+                    </div>
+
+                    <hr>
+
+                    <!-- Shipper / Consignee -->
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label for="shipper" class="form-label fw-semibold">Shipper</label>
+                            <input type="text" class="form-control" id="shipper" name="shipper"
+                                   value="{{ container.shipper if container else '' }}"
+                                   placeholder="Nama pengirim" maxlength="200">
+                        </div>
+                        <div class="col-md-6">
+                            <label for="consignee" class="form-label fw-semibold">Consignee</label>
+                            <input type="text" class="form-control" id="consignee" name="consignee"
+                                   value="{{ container.consignee if container else '' }}"
+                                   placeholder="Nama penerima" maxlength="200">
+                        </div>
+                    </div>
+
+                    <!-- Cargo Description -->
+                    <div class="mb-3">
+                        <label for="cargo_desc" class="form-label fw-semibold">Deskripsi Cargo</label>
+                        <textarea class="form-control" id="cargo_desc" name="cargo_desc"
+                                  rows="3" placeholder="Deskripsi isi kontainer">{{ container.cargo_desc if container else '' }}</textarea>
+                    </div>
+
+                    <!-- Notes -->
+                    <div class="mb-3">
+                        <label for="notes" class="form-label fw-semibold">Catatan</label>
+                        <textarea class="form-control" id="notes" name="notes"
+                                  rows="2" placeholder="Catatan tambahan">{{ container.notes if container else '' }}</textarea>
+                    </div>
+
+                    <hr>
+
+                    <div class="d-flex justify-content-between">
+                        <a href="{{ url_for('container.list') }}" class="btn btn-outline-secondary">Batal</a>
+                        <button type="submit" class="btn btn-primary">
+                            <img src="{{ url_for('static', filename='icons/checkmark.svg') }}" class="app-icon" alt="Save">
+                            {{ 'Simpan Perubahan' if container else 'Simpan Kontainer' }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('containerForm');
+    const isoInput = document.getElementById('iso_code');
+
+    // Auto-uppercase ISO code
+    if (isoInput && !isoInput.readOnly) {
+        isoInput.addEventListener('input', function() {
+            this.value = this.value.toUpperCase();
+        });
+    }
+
+    // Client-side validation
+    form.addEventListener('submit', function(e) {
+        let valid = true;
+        form.classList.add('was-validated');
+
+        // Validate ISO code format
+        if (isoInput && !isoInput.readOnly) {
+            const isoPattern = /^[A-Z]{4}[0-9]{7}$/;
+            if (!isoPattern.test(isoInput.value)) {
+                isoInput.setCustomValidity('Format ISO tidak valid');
+                valid = false;
+            } else {
+                isoInput.setCustomValidity('');
+            }
+        }
+
+        if (!form.checkValidity() || !valid) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+    });
+});
+</script>
+{% endblock %}

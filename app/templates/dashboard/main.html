@@ -1,0 +1,335 @@
+{% extends "base.html" %}
+{% block title %}Dashboard Eksekutif - Luna Bay Port TOS{% endblock %}
+{% block page_title %}Dashboard Eksekutif{% endblock %}
+
+{% block extra_css %}
+<style>
+.kpi-card { cursor: default; }
+.chart-container { position: relative; height: 240px; }
+.overstay-short  { color: #38a169; font-weight: 600; }
+.overstay-normal { color: #d69e2e; font-weight: 600; }
+.overstay-long   { color: #e53e3e; font-weight: 600; }
+.vessel-status-badge {
+    font-size: 0.7rem;
+    padding: 0.2rem 0.5rem;
+    border-radius: 999px;
+}
+.timeline-row td { vertical-align: middle; font-size: 0.85rem; }
+.refresh-badge { font-size: 0.72rem; color: #718096; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- Top action bar -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="refresh-badge">
+        <img src="{{ url_for('static', filename='icons/clock.svg') }}" class="app-icon" alt="Refresh">
+        Auto-refresh setiap 5 menit &nbsp;|&nbsp; <span id="last-refresh">--:--:--</span>
+    </div>
+    {% if current_user.role in ['SA', 'DA'] %}
+    <button id="btn-export-csv" class="btn btn-outline-secondary btn-sm">
+        <img src="{{ url_for('static', filename='icons/doc.svg') }}" class="app-icon" alt="Export"> Export CSV
+    </button>
+    {% endif %}
+</div>
+
+<!-- KPI Cards -->
+<div class="row g-3 mb-4" id="kpi-section">
+    <div class="col-6 col-md-3">
+        <div class="kpi-card">
+            <div class="kpi-label"><img src="{{ url_for('static', filename='icons/container.svg') }}" class="app-icon" alt="Container"> Kontainer Aktif</div>
+            <div class="kpi-value" id="kpi-active">{{ kpi.active_containers }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="kpi-card accent">
+            <div class="kpi-label"><img src="{{ url_for('static', filename='icons/chart.svg') }}" class="app-icon" alt="Yard"> Yard Occupancy</div>
+            <div class="kpi-value" id="kpi-occupancy">{{ kpi.yard_occupancy }}%</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="kpi-card success">
+            <div class="kpi-label"><img src="{{ url_for('static', filename='icons/truck-gate-in.svg') }}" class="app-icon" alt="Throughput"> Throughput Hari Ini</div>
+            <div class="kpi-value" id="kpi-throughput">{{ kpi.throughput_today }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="kpi-card warning">
+            <div class="kpi-label"><img src="{{ url_for('static', filename='icons/ship.svg') }}" class="app-icon" alt="Vessel"> Kapal di Pelabuhan</div>
+            <div class="kpi-value" id="kpi-vessels">{{ kpi.vessels_in_port }}</div>
+        </div>
+    </div>
+</div>
+
+<!-- KPI Row 2 -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="kpi-card">
+            <div class="kpi-label"><img src="{{ url_for('static', filename='icons/truck-gate-in.svg') }}" class="app-icon" alt="Gate In"> Gate-In Hari Ini</div>
+            <div class="kpi-value">{{ kpi.gate_in_today }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="kpi-card">
+            <div class="kpi-label"><img src="{{ url_for('static', filename='icons/truck-gate-out.svg') }}" class="app-icon" alt="Gate Out"> Gate-Out Hari Ini</div>
+            <div class="kpi-value">{{ kpi.gate_out_today }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="kpi-card">
+            <div class="kpi-label"><img src="{{ url_for('static', filename='icons/crane-svgrepo-com.svg') }}" class="app-icon" alt="Loading"> Loading Hari Ini</div>
+            <div class="kpi-value">{{ kpi.loading_today }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="kpi-card">
+            <div class="kpi-label"><img src="{{ url_for('static', filename='icons/doc-discharging.svg') }}" class="app-icon" alt="Discharging"> Discharging Hari Ini</div>
+            <div class="kpi-value">{{ kpi.discharging_today }}</div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row 1 -->
+<div class="row g-3 mb-4">
+    <div class="col-md-8">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><img src="{{ url_for('static', filename='icons/chart.svg') }}" class="app-icon" alt="Chart"> Throughput Trend (30 hari)</span>
+                <select id="select-throughput-days" class="form-select form-select-sm w-auto">
+                    <option value="7">7 hari</option>
+                    <option value="30" selected>30 hari</option>
+                    <option value="60">60 hari</option>
+                </select>
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    <canvas id="chart-throughput"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-header"><img src="{{ url_for('static', filename='icons/container.svg') }}" class="app-icon" alt="Container"> Tipe Kontainer</div>
+            <div class="card-body d-flex align-items-center justify-content-center">
+                <div style="position:relative;height:220px;width:220px;">
+                    <canvas id="chart-type-breakdown"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row 2 -->
+<div class="row g-3 mb-4">
+    <div class="col-md-8">
+        <div class="card h-100">
+            <div class="card-header"><img src="{{ url_for('static', filename='icons/clock.svg') }}" class="app-icon" alt="Trend"> Yard Occupancy Trend (30 hari)</div>
+            <div class="card-body">
+                <div class="chart-container">
+                    <canvas id="chart-occupancy"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-header"><img src="{{ url_for('static', filename='icons/clock.svg') }}" class="app-icon" alt="Dwell"> Distribusi Dwell Time</div>
+            <div class="card-body d-flex align-items-center justify-content-center">
+                <div style="position:relative;height:220px;width:220px;">
+                    <canvas id="chart-dwell"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Bottom Row: Overstay + Vessel Schedule -->
+<div class="row g-3">
+    <!-- Top Overstay -->
+    <div class="col-md-7">
+        <div class="card">
+            <div class="card-header"><img src="{{ url_for('static', filename='icons/warning.svg') }}" class="app-icon" alt="Warning"> Top 10 Kontainer Overstay</div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0" style="font-size:0.85rem;">
+                        <thead>
+                            <tr>
+                                <th>ISO Code</th>
+                                <th>Posisi</th>
+                                <th>Hari</th>
+                                <th>Kategori</th>
+                            </tr>
+                        </thead>
+                        <tbody id="overstay-table">
+                        {% for item in top_overstay %}
+                        {% set c = item.container %}
+                        <tr>
+                            <td><a href="{{ url_for('container.detail', id=c.id) }}"><strong>{{ c.iso_code }}</strong></a></td>
+                            <td>{{ c.current_block or '-' }}</td>
+                            <td class="overstay-{{ item.category|lower }}">{{ item.days }}d</td>
+                            <td>
+                                {% if item.category == 'SHORT' %}
+                                <span class="badge" style="background:#38a169;">SHORT</span>
+                                {% elif item.category == 'NORMAL' %}
+                                <span class="badge" style="background:#d69e2e;color:#000;">NORMAL</span>
+                                {% else %}
+                                <span class="badge" style="background:#e53e3e;">LONG</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="4" class="text-center text-muted py-3">Tidak ada data overstay.</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Vessel Schedule Timeline -->
+    <div class="col-md-5">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><img src="{{ url_for('static', filename='icons/ship.svg') }}" class="app-icon" alt="Vessel"> Jadwal Kapal (14 hari)</span>
+                <a href="{{ url_for('vessel.schedule') }}" class="btn btn-outline-primary btn-sm py-0">Lihat Semua</a>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0 timeline-row">
+                        <thead>
+                            <tr>
+                                <th>Kapal</th>
+                                <th>ETA</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        {% for v in vessel_schedule %}
+                        {% set status_colors = {
+                            'SCHEDULED': 'bg-secondary',
+                            'ARRIVED': 'bg-info text-dark',
+                            'BERTHING': 'bg-primary',
+                            'LOADING': 'bg-warning text-dark',
+                            'DISCHARGING': 'bg-success',
+                            'DEPARTED': 'bg-dark',
+                            'CANCELLED': 'bg-danger'
+                        } %}
+                        <tr>
+                            <td>
+                                <a href="{{ url_for('vessel.detail', vessel_id=v.id) }}">{{ v.vessel_name }}</a>
+                                <small class="d-block text-muted">{{ v.voyage_number }}</small>
+                            </td>
+                            <td>{{ v.eta.strftime('%d/%m %H:%M') }}</td>
+                            <td>
+                                <span class="badge vessel-status-badge {{ status_colors.get(v.status, 'bg-secondary') }}">
+                                    {{ v.status }}
+                                </span>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="3" class="text-center text-muted py-3">Tidak ada jadwal kapal.</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Hidden JSON data for charts -->
+<script id="data-throughput" type="application/json">
+{{ throughput_trend | tojson }}
+</script>
+<script id="data-occupancy" type="application/json">
+{{ occupancy_trend | tojson }}
+</script>
+<script id="data-type-breakdown" type="application/json">
+{{ type_breakdown | tojson }}
+</script>
+<script id="data-dwell" type="application/json">
+{{ dwell_dist | tojson }}
+</script>
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Init charts
+    const throughputData = JSON.parse(document.getElementById('data-throughput').textContent);
+    const occupancyData  = JSON.parse(document.getElementById('data-occupancy').textContent);
+    const typeData       = JSON.parse(document.getElementById('data-type-breakdown').textContent);
+    const dwellData      = JSON.parse(document.getElementById('data-dwell').textContent);
+
+    initLineChart('chart-throughput', throughputData, 'date', 'total', 'Throughput', '#2b6cb0');
+    initAreaChart('chart-occupancy', occupancyData, 'date', 'count', 'Gate-In Count', '#38b2ac');
+    initDoughnutChart('chart-type-breakdown', typeData);
+    initBarChart('chart-dwell', dwellData, ['SHORT','NORMAL','LONG'],
+        ['#38a169','#d69e2e','#e53e3e'], 'Dwell Time');
+
+    // Period selector for throughput
+    document.getElementById('select-throughput-days').addEventListener('change', function() {
+        refreshChart('chart-throughput', 'throughput', this.value, 'date', 'total', '#2b6cb0', initLineChart);
+    });
+
+    // Auto-refresh setiap 5 menit
+    updateRefreshTime();
+    setInterval(function() {
+        refreshAllKpi();
+        updateRefreshTime();
+    }, 5 * 60 * 1000);
+
+    // Export CSV button
+    const btnExport = document.getElementById('btn-export-csv');
+    if (btnExport) {
+        btnExport.addEventListener('click', function() {
+            btnExport.disabled = true;
+            btnExport.textContent = 'Exporting...';
+            fetch('/api/export/csv', { method: 'POST', headers: {'X-CSRFToken': getCsrfToken()} })
+                .then(r => r.json())
+                .then(data => {
+                    btnExport.disabled = false;
+                    btnExport.innerHTML = '<img src="/static/icons/doc.svg" style="width:1em;height:1em;vertical-align:middle;" alt="Export"> Export CSV';
+                    alert('Export selesai: ' + data.success + '/' + data.total + ' file.');
+                })
+                .catch(() => {
+                    btnExport.disabled = false;
+                    btnExport.innerHTML = '<img src="/static/icons/doc.svg" style="width:1em;height:1em;vertical-align:middle;" alt="Export"> Export CSV';
+                });
+        });
+    }
+});
+
+function updateRefreshTime() {
+    const el = document.getElementById('last-refresh');
+    if (el) el.textContent = new Date().toLocaleTimeString('id-ID');
+}
+
+function refreshAllKpi() {
+    fetch('/api/dashboard/data/kpi')
+        .then(r => r.json())
+        .then(data => {
+            setEl('kpi-active', data.active_containers);
+            setEl('kpi-occupancy', data.yard_occupancy + '%');
+            setEl('kpi-throughput', data.throughput_today);
+            setEl('kpi-vessels', data.vessels_in_port);
+        });
+}
+
+function setEl(id, val) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+}
+
+function getCsrfToken() {
+    const el = document.querySelector('meta[name="csrf-token"]');
+    return el ? el.getAttribute('content') : '';
+}
+</script>
+{% endblock %}

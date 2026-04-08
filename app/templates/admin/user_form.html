@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}{{ action }} User — Luna Bay TOS{% endblock %}
+{% block page_title %}{{ action }} User{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0">{{ action }} User</h6>
+            </div>
+            <div class="card-body">
+                <form method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    {% if action == 'Tambah' %}
+                    <div class="mb-3">
+                        <label class="form-label">Username <span class="text-danger">*</span></label>
+                        <input type="text" name="username" class="form-control"
+                               value="{{ form_data.get('username', '') }}" required>
+                    </div>
+                    {% else %}
+                    <div class="mb-3">
+                        <label class="form-label">Username</label>
+                        <input type="text" class="form-control" value="{{ user.username }}" disabled>
+                    </div>
+                    {% endif %}
+
+                    <div class="mb-3">
+                        <label class="form-label">Nama Lengkap <span class="text-danger">*</span></label>
+                        <input type="text" name="full_name" class="form-control"
+                               value="{{ form_data.get('full_name', user.full_name if user is defined else '') }}" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Email <span class="text-danger">*</span></label>
+                        <input type="email" name="email" class="form-control"
+                               value="{{ form_data.get('email', user.email if user is defined else '') }}" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Role <span class="text-danger">*</span></label>
+                        <select name="role" class="form-select">
+                            {% for value, label in role_choices %}
+                            <option value="{{ value }}"
+                                {% if form_data.get('role', user.role if user is defined else 'DE') == value %}selected{% endif %}>
+                                {{ label }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    {% if action == 'Edit' %}
+                    <div class="mb-3">
+                        <label class="form-label">Status</label>
+                        <select name="is_active" class="form-select">
+                            <option value="1" {% if user.is_active %}selected{% endif %}>Aktif</option>
+                            <option value="0" {% if not user.is_active %}selected{% endif %}>Nonaktif</option>
+                        </select>
+                    </div>
+                    {% endif %}
+
+                    <div class="mb-3">
+                        <label class="form-label">
+                            Password
+                            {% if action == 'Edit' %}
+                            <small class="text-muted">(kosongkan jika tidak ingin diubah)</small>
+                            {% else %}
+                            <span class="text-danger">*</span>
+                            {% endif %}
+                        </label>
+                        <input type="password" name="password" class="form-control"
+                               {% if action == 'Tambah' %}required{% endif %}>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">Simpan</button>
+                        <a href="{{ url_for('admin.user_list') }}" class="btn btn-outline-secondary">Batal</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

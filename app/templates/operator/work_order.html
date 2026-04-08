@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block title %}Work Orders - Luna Bay Port TOS{% endblock %}
+{% block page_title %}Work Orders{% endblock %}
+
+{% block extra_css %}
+<style>
+.work-card {
+    border: 2px solid #e2e8f0;
+    border-radius: 0.75rem;
+    padding: 1.25rem;
+    margin-bottom: 1rem;
+    transition: all 0.15s ease;
+    background: #fff;
+}
+.work-card:hover {
+    border-color: var(--primary-color);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+.work-card.pending {
+    border-left: 5px solid #d69e2e;
+}
+.work-card.in-progress {
+    border-left: 5px solid #3182ce;
+}
+.position-display {
+    background: linear-gradient(135deg, #2b6cb0 0%, #38b2ac 100%);
+    color: #fff;
+    padding: 0.75rem 1.25rem;
+    border-radius: 0.5rem;
+    font-family: 'Courier New', monospace;
+    font-size: 1.25rem;
+    font-weight: 700;
+    text-align: center;
+    letter-spacing: 2px;
+}
+.op-type-badge {
+    font-size: 0.9rem;
+    padding: 0.3rem 0.75rem;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Pending / Active -->
+<h6 class="text-muted mb-3">
+    <img src="{{ url_for('static', filename='icons/crane-svgrepo-com.svg') }}" class="app-icon" alt="Pending">
+    Pekerjaan Menunggu ({{ pending_ops|length }})
+</h6>
+
+{% if pending_ops %}
+<div class="row g-3">
+    {% for op in pending_ops %}
+    <div class="col-lg-6">
+        <div class="work-card {{ 'in-progress' if op.status == 'IN_PROGRESS' else 'pending' }}">
+            <!-- Header -->
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <div>
+                    {% set type_colors = {'GATE_IN':'primary','GATE_OUT':'secondary','LOADING':'warning text-dark','DISCHARGING':'info','YARD_MOVE':'dark'} %}
+                    <span class="badge bg-{{ type_colors.get(op.operation_type, 'secondary') }} op-type-badge">
+                        {{ op.type_label }}
+                    </span>
+                    <span class="badge bg-{{ 'info' if op.status == 'IN_PROGRESS' else 'warning text-dark' }} ms-1">
+                        {{ op.status }}
+                    </span>
+                </div>
+                <small class="text-muted">{{ op.created_at.strftime('%d/%m %H:%M') }}</small>
+            </div>
+
+            <!-- Container Info -->
+            <div class="mb-3">
+                <strong style="font-size:1.1rem;">{{ op.container.iso_code }}</strong>
+                <span class="text-muted ms-2">{{ op.container.container_type }} {{ op.container.size }} | {{ "{:,.0f}".format(op.container.weight_kg) }} kg</span>
+            </div>
+
+            <!-- Position -->
+            <div class="row g-2 mb-3">
+                {% if op.from_block %}
+                <div class="col">
+                    <small class="text-muted d-block mb-1">Dari:</small>
+                    <div class="position-display" style="font-size:1rem;padding:0.5rem;">
+                        {{ op.from_coordinate }}
+                    </div>
+                </div>
+                {% endif %}
+                {% if op.to_block %}
+                <div class="col">
+                    <small class="text-muted d-block mb-1">Tujuan:</small>
+                    <div class="position-display" style="font-size:1rem;padding:0.5rem;">
+                        {{ op.to_coordinate }}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+
+            {% if op.notes %}
+            <small class="text-muted d-block mb-2">Catatan: {{ op.notes }}</small>
+            {% endif %}
+
+            <!-- Action -->
+            <form method="POST" action="{{ url_for('operator.complete_work_order', id=op.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-success btn-sm w-100">
+                    <img src="{{ url_for('static', filename='icons/checkmark.svg') }}" class="app-icon" alt="Complete">
+                    Konfirmasi Selesai
+                </button>
+            </form>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="card">
+    <div class="card-body text-center py-5">
+        <span style="font-size:3rem;">&#10004;</span>
+        <p class="text-muted mt-2 mb-0">Tidak ada pekerjaan menunggu saat ini.</p>
+    </div>
+</div>
+{% endif %}
+
+<!-- Completed Recently -->
+<h6 class="text-muted mt-4 mb-3">
+    <img src="{{ url_for('static', filename='icons/checkmark.svg') }}" class="app-icon" alt="Completed">
+    Selesai Terakhir
+</h6>
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>Kontainer</th>
+                        <th>Operasi</th>
+                        <th>Dari</th>
+                        <th>Ke</th>
+                        <th>Selesai</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for op in completed_ops %}
+                    <tr>
+                        <td><strong>{{ op.container.iso_code }}</strong></td>
+                        <td>
+                            {% set type_colors = {'GATE_IN':'primary','GATE_OUT':'secondary','LOADING':'warning text-dark','DISCHARGING':'info','YARD_MOVE':'dark'} %}
+                            <span class="badge bg-{{ type_colors.get(op.operation_type, 'secondary') }}">{{ op.type_label }}</span>
+                        </td>
+                        <td><code>{{ op.from_coordinate }}</code></td>
+                        <td><code>{{ op.to_coordinate }}</code></td>
+                        <td>{{ op.completed_at.strftime('%d/%m %H:%M') if op.completed_at else '-' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5" class="text-center text-muted py-3">Belum ada riwayat.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

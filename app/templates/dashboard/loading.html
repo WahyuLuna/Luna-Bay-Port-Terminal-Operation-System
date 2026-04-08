@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}Dashboard Loading - Luna Bay Port TOS{% endblock %}
+{% block page_title %}Dashboard Loading{% endblock %}
+
+{% block extra_css %}
+<style>
+.chart-container { position: relative; height: 240px; }
+.progress-vessel { height: 20px; border-radius: 4px; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- KPI -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="kpi-card warning">
+            <div class="kpi-label"><img src="{{ url_for('static', filename='icons/crane-svgrepo-com.svg') }}" class="app-icon" alt="Loading"> Loading Hari Ini</div>
+            <div class="kpi-value">{{ kpi.loading_today }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="kpi-card">
+            <div class="kpi-label"><img src="{{ url_for('static', filename='icons/ship.svg') }}" class="app-icon" alt="Vessel"> Kapal Aktif</div>
+            <div class="kpi-value">{{ kpi.vessels_in_port }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="kpi-card success">
+            <div class="kpi-label"><img src="{{ url_for('static', filename='icons/truck-gate-in.svg') }}" class="app-icon" alt="Gate In"> Gate-In Hari Ini</div>
+            <div class="kpi-value">{{ kpi.gate_in_today }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="kpi-card accent">
+            <div class="kpi-label"><img src="{{ url_for('static', filename='icons/chart.svg') }}" class="app-icon" alt="Throughput"> Throughput Hari Ini</div>
+            <div class="kpi-value">{{ kpi.throughput_today }}</div>
+        </div>
+    </div>
+</div>
+
+<!-- Progress per Vessel -->
+<div class="card mb-4">
+    <div class="card-header"><img src="{{ url_for('static', filename='icons/ship.svg') }}" class="app-icon" alt="Vessel"> Progress Loading per Kapal</div>
+    <div class="card-body">
+        {% if vessel_progress %}
+        {% for v in vessel_progress %}
+        <div class="mb-3">
+            <div class="d-flex justify-content-between mb-1" style="font-size:0.85rem;">
+                <span><strong>{{ v.vessel_name }}</strong> <span class="text-muted">{{ v.voyage_number }}</span></span>
+                <span>{{ v.loaded }} / {{ v.to_load }} kontainer ({{ v.percent }}%)</span>
+            </div>
+            <div class="progress progress-vessel">
+                <div class="progress-bar
+                    {% if v.percent >= 80 %}bg-success
+                    {% elif v.percent >= 50 %}bg-warning
+                    {% else %}bg-danger{% endif %}"
+                    style="width: {{ v.percent }}%"
+                    role="progressbar"
+                    aria-valuenow="{{ v.percent }}"
+                    aria-valuemin="0" aria-valuemax="100">
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+        {% else %}
+        <p class="text-muted text-center py-3">Tidak ada kapal dalam proses loading saat ini.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Chart loading trend -->
+<div class="row g-3 mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><img src="{{ url_for('static', filename='icons/chart.svg') }}" class="app-icon" alt="Trend"> Trend Loading Harian</span>
+                <select id="select-loading-days" class="form-select form-select-sm w-auto">
+                    <option value="7">7 hari</option>
+                    <option value="30" selected>30 hari</option>
+                </select>
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    <canvas id="chart-loading-trend"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tabel operasi loading terbaru -->
+<div class="card">
+    <div class="card-header"><img src="{{ url_for('static', filename='icons/crane-svgrepo-com.svg') }}" class="app-icon" alt="Loading"> Kontainer Dimuat Terbaru</div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0" style="font-size:0.85rem;">
+                <thead>
+                    <tr>
+                        <th>Waktu</th>
+                        <th>ISO Code</th>
+                        <th>Dari Posisi</th>
+                        <th>Kapal</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for op in recent_ops %}
+                <tr>
+                    <td>{{ op.created_at.strftime('%d/%m %H:%M') }}</td>
+                    <td>
+                        {% if op.container %}
+                        <a href="{{ url_for('container.detail', id=op.container_id) }}">
+                            <strong>{{ op.container.iso_code }}</strong>
+                        </a>
+                        {% else %}
+                        #{{ op.container_id }}
+                        {% endif %}
+                    </td>
+                    <td>{{ op.from_coordinate }}</td>
+                    <td>{{ op.vessel.vessel_name if op.vessel else '-' }}</td>
+                    <td>
+                        {% set sc = {'PENDING':'bg-secondary','IN_PROGRESS':'bg-warning text-dark','COMPLETED':'bg-success','CANCELLED':'bg-danger'} %}
+                        <span class="badge {{ sc.get(op.status,'bg-secondary') }}">{{ op.status }}</span>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="text-center text-muted py-3">Belum ada operasi loading.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script id="data-loading-trend" type="application/json">{{ loading_stats | tojson }}</script>
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const trendData = JSON.parse(document.getElementById('data-loading-trend').textContent);
+    initAreaChart('chart-loading-trend', trendData, 'date', 'count', 'Loading', '#d69e2e');
+
+    document.getElementById('select-loading-days').addEventListener('change', function() {
+        refreshChart('chart-loading-trend', 'loading', this.value, 'date', 'count', '#d69e2e', initAreaChart);
+    });
+});
+</script>
+{% endblock %}

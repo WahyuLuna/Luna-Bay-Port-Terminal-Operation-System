@@ -1,0 +1,250 @@
+{% extends "base.html" %}
+{% block title %}Gate Out - Luna Bay Port TOS{% endblock %}
+{% block page_title %}Operasi Gate Out{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+    <!-- Form Gate Out -->
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-header">
+                <img src="{{ url_for('static', filename='icons/truck-gate-out.svg') }}" class="app-icon" alt="Gate Out">
+                Proses Gate Out Kontainer
+            </div>
+            <div class="card-body">
+                <form method="POST" id="gateOutForm">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <!-- Pilih kontainer -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Pilih Kontainer <span class="text-danger">*</span></label>
+                        <input type="hidden" name="container_id" id="containerIdField" required>
+                        <div class="position-relative">
+                            <input type="text" class="form-control" id="containerSearch"
+                                   placeholder="Ketik ISO Code atau pilih dari daftar..."
+                                   autocomplete="off">
+                            <div id="containerDropdown" class="border rounded bg-white shadow-sm"
+                                 style="display:none; position:absolute; z-index:1000; width:100%; max-height:220px; overflow-y:auto;">
+                                {% for c in containers %}
+                                <div class="container-option px-3 py-2"
+                                     style="cursor:pointer;"
+                                     data-id="{{ c.id }}"
+                                     data-iso="{{ c.iso_code }}"
+                                     data-pos="{{ c.coordinate }}"
+                                     data-weight="{{ c.weight_kg }}"
+                                     data-type="{{ c.container_type }}"
+                                     data-size="{{ c.size }}"
+                                     data-label="{{ c.iso_code }} | {{ c.container_type }} {{ c.size }} | {{ c.coordinate }}">
+                                    <strong>{{ c.iso_code }}</strong>
+                                    <span class="text-muted ms-2 small">{{ c.container_type }} {{ c.size }} &bull; {{ c.coordinate }}</span>
+                                </div>
+                                {% else %}
+                                <div class="px-3 py-2 text-muted small">Tidak ada kontainer In Yard.</div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        <div id="noResultMsg" class="form-text text-danger" style="display:none;">Kontainer tidak ditemukan.</div>
+                    </div>
+
+                    <!-- Container Info -->
+                    <div id="selectedInfo" class="card bg-light mb-3" style="display:none;">
+                        <div class="card-body py-2">
+                            <div class="row">
+                                <div class="col-md-3">
+                                    <small class="text-muted d-block">ISO Code</small>
+                                    <strong id="infoIso">-</strong>
+                                </div>
+                                <div class="col-md-3">
+                                    <small class="text-muted d-block">Tipe</small>
+                                    <span id="infoType">-</span>
+                                </div>
+                                <div class="col-md-3">
+                                    <small class="text-muted d-block">Posisi</small>
+                                    <code id="infoPos">-</code>
+                                </div>
+                                <div class="col-md-3">
+                                    <small class="text-muted d-block">Berat</small>
+                                    <span id="infoWeight">-</span> kg
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Notes -->
+                    <div class="mb-3">
+                        <label class="form-label">Catatan</label>
+                        <textarea class="form-control" name="notes" rows="2" placeholder="Catatan operasi (opsional)"></textarea>
+                    </div>
+
+                    <div class="alert alert-warning py-2">
+                        <small>
+                            <img src="{{ url_for('static', filename='icons/warning.svg') }}" class="app-icon" alt="Warning">
+                            Gate Out akan membebaskan slot yard dan mengubah status menjadi <strong>GO (Gate Out)</strong>.
+                            Pastikan tidak ada kontainer di tier atas posisi ini.
+                        </small>
+                    </div>
+
+                    <button type="submit" class="btn btn-danger w-100">
+                        <img src="{{ url_for('static', filename='icons/truck-gate-out.svg') }}" class="app-icon" alt="Gate Out">
+                        Proses Gate Out
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Gate Out -->
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-header">
+                <img src="{{ url_for('static', filename='icons/clock.svg') }}" class="app-icon" alt="Recent">
+                Gate Out Terbaru Hari Ini
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>ISO Code</th>
+                                <th>Dari</th>
+                                <th>Dwell Time</th>
+                                <th>Waktu</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for op in recent_ops %}
+                            <tr>
+                                <td><strong>{{ op.container.iso_code }}</strong></td>
+                                <td><code>{{ op.from_coordinate }}</code></td>
+                                <td>
+                                    {% if op.container.dwell_time_hours %}
+                                    {{ "%.1f"|format(op.container.dwell_time_hours|float) }}h
+                                    {% else %}-{% endif %}
+                                </td>
+                                <td>{{ op.completed_at.strftime('%H:%M') if op.completed_at else op.created_at.strftime('%H:%M') }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="4" class="text-center text-muted py-3">Belum ada gate-out hari ini.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const searchInput = document.getElementById('containerSearch');
+    const dropdown = document.getElementById('containerDropdown');
+    const idField = document.getElementById('containerIdField');
+    const info = document.getElementById('selectedInfo');
+    const noResult = document.getElementById('noResultMsg');
+    const allOptions = Array.from(dropdown.querySelectorAll('.container-option'));
+
+    function selectContainer(opt) {
+        idField.value = opt.dataset.id;
+        searchInput.value = opt.dataset.label;
+        document.getElementById('infoIso').textContent = opt.dataset.iso;
+        document.getElementById('infoType').textContent = opt.dataset.type;
+        document.getElementById('infoPos').textContent = opt.dataset.pos;
+        document.getElementById('infoWeight').textContent = parseFloat(opt.dataset.weight).toLocaleString();
+        info.style.display = 'block';
+        dropdown.style.display = 'none';
+        noResult.style.display = 'none';
+    }
+
+    function filterOptions(query) {
+        const q = query.trim().toUpperCase();
+        let visible = 0;
+        allOptions.forEach(function(opt) {
+            const match = !q || opt.dataset.iso.includes(q) || opt.dataset.pos.toUpperCase().includes(q);
+            opt.style.display = match ? '' : 'none';
+            if (match) visible++;
+        });
+        noResult.style.display = (visible === 0 && q.length > 0) ? 'block' : 'none';
+        return visible;
+    }
+
+    // Buka dropdown saat fokus
+    searchInput.addEventListener('focus', function() {
+        filterOptions(this.value);
+        dropdown.style.display = 'block';
+    });
+
+    // Filter saat mengetik
+    searchInput.addEventListener('input', function() {
+        this.value = this.value.toUpperCase();
+        idField.value = '';
+        info.style.display = 'none';
+        filterOptions(this.value);
+        dropdown.style.display = 'block';
+    });
+
+    // Klik opsi di dropdown
+    allOptions.forEach(function(opt) {
+        opt.addEventListener('mousedown', function(e) {
+            e.preventDefault(); // Cegah blur sebelum click
+            selectContainer(opt);
+        });
+        opt.addEventListener('mouseover', function() {
+            this.style.background = '#f0f4ff';
+        });
+        opt.addEventListener('mouseout', function() {
+            this.style.background = '';
+        });
+    });
+
+    // Tutup dropdown saat klik di luar
+    document.addEventListener('click', function(e) {
+        if (!searchInput.contains(e.target) && !dropdown.contains(e.target)) {
+            dropdown.style.display = 'none';
+            // Reset input jika tidak ada ID terpilih
+            if (!idField.value) {
+                searchInput.value = '';
+                info.style.display = 'none';
+            }
+        }
+    });
+
+    // Navigasi keyboard
+    searchInput.addEventListener('keydown', function(e) {
+        const visible = allOptions.filter(o => o.style.display !== 'none');
+        const current = visible.findIndex(o => o.classList.contains('active-option'));
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            if (current >= 0) visible[current].classList.remove('active-option');
+            const next = visible[Math.min(current + 1, visible.length - 1)];
+            if (next) { next.classList.add('active-option'); next.style.background = '#f0f4ff'; next.scrollIntoView({block:'nearest'}); }
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (current >= 0) visible[current].classList.remove('active-option');
+            const prev = visible[Math.max(current - 1, 0)];
+            if (prev) { prev.classList.add('active-option'); prev.style.background = '#f0f4ff'; prev.scrollIntoView({block:'nearest'}); }
+        } else if (e.key === 'Enter') {
+            e.preventDefault();
+            const active = visible.find(o => o.classList.contains('active-option'));
+            if (active) selectContainer(active);
+        } else if (e.key === 'Escape') {
+            dropdown.style.display = 'none';
+        }
+    });
+
+    // Validasi sebelum submit
+    document.getElementById('gateOutForm').addEventListener('submit', function(e) {
+        if (!idField.value) {
+            e.preventDefault();
+            searchInput.classList.add('is-invalid');
+            searchInput.focus();
+        } else {
+            searchInput.classList.remove('is-invalid');
+        }
+    });
+});
+</script>
+{% endblock %}
